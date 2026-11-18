@@ -63,3 +63,12 @@ pnpm dev
 | `packages/shared` | `@tnp/shared` | Shared schemas, types and domain logic |
 | `packages/ui`     | `@tnp/ui`     | Design tokens and components           |
 | `packages/config` | `@tnp/config` | Shared tooling config                  |
+
+## Quality gates
+
+- **Pre-commit:** lint-staged runs ESLint and Prettier on staged files.
+- **Commit messages:** Conventional Commits, enforced by commitlint.
+- **CI** (`.github/workflows/ci.yml`): on every push and pull request it runs install, migrations against a Postgres service, `format:check`, `lint`, `typecheck`, `test` and `build`.
+- **Dependabot:** weekly npm updates, monthly GitHub Actions updates.
+
+Recommended: protect `main` in the GitHub settings (require pull requests and a green CI run before merging).
