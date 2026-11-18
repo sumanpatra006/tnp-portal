@@ -5,7 +5,7 @@ import { createLogger } from './config/logger.js';
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL, env.NODE_ENV === 'development');
-const connections = createConnections(env.DATABASE_URL, env.REDIS_URL);
+const connections = createConnections(env.REDIS_URL);
 
 const app = createApp({
   logger,

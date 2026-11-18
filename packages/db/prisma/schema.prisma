@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  COLLEGE_ADMIN
+  TNP_OFFICER
+  TNP_STAFF
+  STUDENT
+  RECRUITER
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+model Institution {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logoKey   String?
+  timezone  String   @default("Asia/Kolkata")
+  cgpaScale Decimal  @default(10) @db.Decimal(4, 2)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users User[]
+
+  @@map("institutions")
+}
+
+model User {
+  id              String       @id @default(cuid())
+  /// Null only for SUPER_ADMIN.
+  institutionId   String?
+  /// Restrict: deleting an institution must never turn its users into institution-less (super-admin-shaped) rows.
+  institution     Institution? @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  email           String
+  /// Null until an invited user sets a password.
+  passwordHash    String?
+  name            String
+  phone           String?
+  role            Role
+  status          UserStatus   @default(INVITED)
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([institutionId, email])
+  @@index([institutionId, role])
+  @@map("users")
+}

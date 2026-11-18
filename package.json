@@ -12,7 +12,9 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:migrate": "pnpm --filter @tnp/db db:migrate",
+    "db:seed": "pnpm --filter @tnp/db db:seed"
   },
   "devDependencies": {
     "@types/node": "^22",

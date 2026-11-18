@@ -28,15 +28,29 @@ docker compose down -v   # stop and delete all local data
 
 Defaults live in `.env.example`; copy it to `.env` to override ports or credentials. The `tnp_test` database is created only on the first start of an empty volume (`docker compose down -v` to recreate).
 
+### First run
+
+```sh
+pnpm install
+cp packages/db/.env.example packages/db/.env
+cp apps/api/.env.example apps/api/.env
+docker compose up -d --wait
+pnpm db:migrate   # apply migrations
+pnpm db:seed      # demo data (idempotent)
+pnpm dev
+```
+
 ## Commands
 
-| Command          | What it does                      |
-| ---------------- | --------------------------------- |
-| `pnpm dev`       | Run every app in development mode |
-| `pnpm build`     | Build every workspace             |
-| `pnpm lint`      | Lint every workspace              |
-| `pnpm typecheck` | Type-check every workspace        |
-| `pnpm test`      | Run every test suite              |
+| Command           | What it does                         |
+| ----------------- | ------------------------------------ |
+| `pnpm dev`        | Run every app in development mode    |
+| `pnpm build`      | Build every workspace                |
+| `pnpm lint`       | Lint every workspace                 |
+| `pnpm typecheck`  | Type-check every workspace           |
+| `pnpm test`       | Run every test suite                 |
+| `pnpm db:migrate` | Create/apply Prisma migrations (dev) |
+| `pnpm db:seed`    | Seed demo data                       |
 
 ## Repository layout
 
