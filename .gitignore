@@ -66,3 +66,6 @@ tmp/
 
 # Crash dumps from Git Bash on Windows
 *.stackdump
+
+# Next.js generated types
+next-env.d.ts
