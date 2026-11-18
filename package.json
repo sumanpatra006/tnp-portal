@@ -21,7 +21,7 @@
     "@commitlint/cli": "^20",
     "@commitlint/config-conventional": "^20",
     "@types/node": "^22",
-    "eslint": "^9",
+    "eslint": "^10",
     "husky": "^9",
     "lint-staged": "^16",
     "prettier": "^3",
