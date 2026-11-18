@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@tnp/shared": "workspace:^",
-    "bullmq": "^5",
+    "bullmq": "^6",
     "ioredis": "^5",
     "pino": "^9",
     "zod": "^4"
