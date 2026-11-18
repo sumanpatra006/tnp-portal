@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "tnp-local",
+      "credentials": [{ "accessKey": "tnp-local", "secretKey": "tnp-local-secret" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}
