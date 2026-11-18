@@ -23,7 +23,7 @@
     "@types/node": "^22",
     "eslint": "^9",
     "husky": "^9",
-    "lint-staged": "^16",
+    "lint-staged": "^17",
     "prettier": "^3",
     "turbo": "^2",
     "typescript": "~5.9"
