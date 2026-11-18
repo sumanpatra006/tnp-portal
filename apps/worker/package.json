@@ -1,5 +1,13 @@
 {
   "name": "@tnp/worker",
   "version": "0.0.0",
-  "private": true
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tnp/config": "workspace:*"
+  }
 }
