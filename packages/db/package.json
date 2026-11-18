@@ -17,7 +17,7 @@
   "devDependencies": {
     "@tnp/config": "workspace:*",
     "@tnp/shared": "workspace:^",
-    "@types/node": "^22",
+    "@types/node": "^26",
     "prisma": "^6",
     "tsup": "^8",
     "tsx": "^4"
