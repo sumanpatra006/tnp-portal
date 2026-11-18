@@ -19,12 +19,12 @@ docker compose down      # stop (keeps data)
 docker compose down -v   # stop and delete all local data
 ```
 
-| Service | Address |
-| --- | --- |
-| Postgres | `localhost:5432` (databases `tnp` and `tnp_test`, user/password `tnp`) |
-| Redis | `localhost:6379` |
-| S3 (SeaweedFS) | http://localhost:8333 (bucket `tnp-local`, key `tnp-local` / secret `tnp-local-secret`) |
-| Mailpit SMTP / UI | `localhost:1025` / http://localhost:8025 |
+| Service           | Address                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| Postgres          | `localhost:5433` (databases `tnp` and `tnp_test`, user/password `tnp`)                  |
+| Redis             | `localhost:6379`                                                                        |
+| S3 (SeaweedFS)    | http://localhost:8333 (bucket `tnp-local`, key `tnp-local` / secret `tnp-local-secret`) |
+| Mailpit SMTP / UI | `localhost:1025` / http://localhost:8025                                                |
 
 Defaults live in `.env.example`; copy it to `.env` to override ports or credentials. The `tnp_test` database is created only on the first start of an empty volume (`docker compose down -v` to recreate).
 
