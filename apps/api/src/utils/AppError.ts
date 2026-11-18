@@ -1,5 +1,4 @@
-// Codes move to @tnp/shared/errors in #9.
-export type ErrorCode = 'VALIDATION_FAILED' | 'NOT_FOUND' | 'INTERNAL_ERROR';
+import type { ErrorCode } from '@tnp/shared';
 
 export class AppError extends Error {
   constructor(

@@ -1,9 +1,5 @@
+import type { ApiErrorBody } from '@tnp/shared';
 import { env } from './env';
-
-// Mirrors the API error envelope; the shared type replaces this in #9.
-interface ApiErrorBody {
-  error: { code: string; message: string; details?: unknown };
-}
 
 export class ApiError extends Error {
   constructor(

@@ -22,6 +22,7 @@
     "vitest": "^3"
   },
   "dependencies": {
+    "@tnp/shared": "workspace:^",
     "next": "^15",
     "react": "^19",
     "react-dom": "^19",

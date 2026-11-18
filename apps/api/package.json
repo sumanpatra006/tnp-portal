@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@tnp/db": "workspace:^",
+    "@tnp/shared": "workspace:^",
     "cookie-parser": "^1",
     "cors": "^2",
     "express": "^5",
