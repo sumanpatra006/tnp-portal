@@ -59,12 +59,36 @@
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
+  /* Enter from an already-visible state: opacity 0.6 → 1, at most 8px of travel. */
+  --animate-enter: enter-rise var(--duration-base) var(--ease-out);
+  --animate-enter-fade: enter-fade var(--duration-base) var(--ease-out);
+  --animate-enter-panel: enter-panel var(--duration-slow) var(--ease-out);
+
+  @keyframes enter-rise {
+    from {
+      opacity: 0.6;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes enter-fade {
+    from {
+      opacity: 0.6;
+    }
+  }
+  @keyframes enter-panel {
+    from {
+      opacity: 0.6;
+      transform: translateX(8px);
+    }
+  }
+
   /* --font-khand and --font-public-sans are set by next/font in apps/web. */
   --font-*: initial;
   --font-display: var(--font-khand), 'Arial Narrow', sans-serif;
   --font-sans: var(--font-public-sans), system-ui, sans-serif;
 
   --container-measure: 68ch;
+  --container-panel: 420px;
 }
 
 @utility type-display {
@@ -235,6 +259,13 @@
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-slow: 0ms;
+  }
+  /* Belt and braces for third-party motion (Radix, Sonner). */
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
   }
 }
 
