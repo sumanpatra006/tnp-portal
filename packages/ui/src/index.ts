@@ -1,4 +1,5 @@
 export * from './components/alert-dialog';
+export * from './components/arch-avatar';
 export * from './components/button';
 export * from './components/checkbox';
 export * from './components/data-table';
@@ -15,6 +16,7 @@ export * from './components/select';
 export * from './components/sheet';
 export * from './components/skeleton';
 export * from './components/spinner';
+export * from './components/stole';
 export * from './components/switch';
 export * from './components/tag';
 export * from './components/textarea';
