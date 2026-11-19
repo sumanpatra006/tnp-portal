@@ -161,6 +161,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-focus: var(--focus);
+  --color-selected: var(--selected);
 
   /* shadcn's variable names, so generated components start on-brand. */
   --color-background: var(--surface);
@@ -205,6 +206,7 @@
   --warning: var(--color-amber-ink);
   --focus: var(--color-creator-navy);
   --secondary-ink: var(--color-soft-cream);
+  --selected: color-mix(in srgb, var(--color-warm-highlight) 55%, transparent);
   --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.24);
 
   --duration-fast: 150ms;
@@ -226,6 +228,7 @@
   --warning: var(--color-warm-highlight);
   --focus: var(--color-warm-highlight);
   --secondary-ink: var(--color-creator-navy);
+  --selected: color-mix(in srgb, var(--color-warm-highlight) 22%, transparent);
   --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.48);
 }
 
@@ -243,6 +246,7 @@
     --warning: var(--color-warm-highlight);
     --focus: var(--color-warm-highlight);
     --secondary-ink: var(--color-creator-navy);
+    --selected: color-mix(in srgb, var(--color-warm-highlight) 22%, transparent);
     --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.48);
   }
 }
