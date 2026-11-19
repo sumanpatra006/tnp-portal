@@ -1,4 +1,9 @@
 {
   "extends": "@tnp/config/tsconfig/nextjs.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": { "@tnp/ui/*": ["./src/*"] }
+  },
   "include": ["src"]
 }

@@ -24,6 +24,7 @@
   "dependencies": {
     "@tnp/shared": "workspace:^",
     "@tnp/ui": "workspace:^",
+    "lucide-react": "^1.76.0",
     "next": "^15",
     "react": "^19",
     "react-dom": "^19",

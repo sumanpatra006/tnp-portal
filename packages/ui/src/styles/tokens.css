@@ -1,5 +1,7 @@
 /* The only file allowed to contain raw colour values. Import after `tailwindcss`. */
 
+@source '..';
+
 @custom-variant dark {
   &:where(.dark, .dark *) {
     @slot;
@@ -33,10 +35,16 @@
   --color-placed-green-on-navy: #6fcf97;
   --color-amber-ink: #8a5a00;
 
+  /* sm/md/lg/xl pin the classes shadcn components use to the DESIGN.md scale. */
+  --radius-*: initial;
   --radius-tag: 2px;
   --radius-control: 6px;
   --radius-sheet: 10px;
   --radius-arch: 999px 999px 0 0;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
 
   --spacing-1: 4px;
   --spacing-2: 8px;
@@ -129,7 +137,32 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-focus: var(--focus);
+
+  /* shadcn's variable names, so generated components start on-brand. */
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--action);
+  --color-primary-foreground: var(--action-ink);
+  --color-secondary: var(--ink);
+  --color-secondary-foreground: var(--secondary-ink);
+  --color-muted: var(--surface-raised);
+  --color-muted-foreground: var(--ink-muted);
+  --color-accent: var(--surface-raised);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--stroke);
+  --color-ring: var(--focus);
+
+  /* Flat at rest: only floating layers get a shadow. */
+  --shadow-*: initial;
   --shadow-float: var(--elevation-float);
+  --shadow-md: var(--elevation-float);
+  --shadow-lg: var(--elevation-float);
 }
 
 :root {
@@ -147,6 +180,7 @@
   --success: var(--color-placed-green);
   --warning: var(--color-amber-ink);
   --focus: var(--color-creator-navy);
+  --secondary-ink: var(--color-soft-cream);
   --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.24);
 
   --duration-fast: 150ms;
@@ -167,6 +201,7 @@
   --success: var(--color-placed-green-on-navy);
   --warning: var(--color-warm-highlight);
   --focus: var(--color-warm-highlight);
+  --secondary-ink: var(--color-creator-navy);
   --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.48);
 }
 
@@ -183,8 +218,16 @@
     --success: var(--color-placed-green-on-navy);
     --warning: var(--color-warm-highlight);
     --focus: var(--color-warm-highlight);
+    --secondary-ink: var(--color-creator-navy);
     --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.48);
   }
+}
+
+/* Unlayered so no utility (outline-none, ring-*) can remove it. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  --tw-ring-shadow: 0 0 #0000;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -210,11 +253,6 @@
   ::selection {
     background-color: var(--color-warm-highlight);
     color: var(--color-creator-navy);
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
   }
 
   :root:where(.dark) {
