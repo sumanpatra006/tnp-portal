@@ -1,0 +1,163 @@
+/* The only file allowed to contain raw colour values. Import after `tailwindcss`. */
+
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light), :root:not(.light) *) {
+      @slot;
+    }
+  }
+}
+
+@theme static {
+  --color-*: initial;
+  --color-creator-navy: #111827;
+  --color-navy-raised: #1b2335;
+  --color-navy-line: #283247;
+  --color-navy-stroke: #6b7489;
+  --color-navy-mist: #a8afbd;
+  --color-coral: #ff6b6b;
+  --color-coral-pressed: #ff5252;
+  --color-coral-ink: #c93a3a;
+  --color-warm-highlight: #ffd6a5;
+  --color-soft-cream: #fff7ed;
+  --color-clean-white: #ffffff;
+  --color-slate-ink: #5b6170;
+  --color-cream-stroke: #7c8290;
+  --color-cream-line: #eadfcf;
+  --color-signal-red: #b42318;
+  --color-signal-red-on-navy: #ff8a80;
+  --color-placed-green: #1f7a4d;
+  --color-placed-green-on-navy: #6fcf97;
+  --color-amber-ink: #8a5a00;
+
+  --radius-tag: 2px;
+  --radius-control: 6px;
+  --radius-sheet: 10px;
+  --radius-arch: 999px 999px 0 0;
+
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+  --spacing-24: 96px;
+  --spacing-32: 128px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-stroke: var(--stroke);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
+  --color-stage: var(--stage);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-focus: var(--focus);
+  --shadow-float: var(--elevation-float);
+}
+
+:root {
+  color-scheme: light;
+  --surface: var(--color-clean-white);
+  --surface-raised: var(--color-soft-cream);
+  --ink: var(--color-creator-navy);
+  --ink-muted: var(--color-slate-ink);
+  --line: var(--color-cream-line);
+  --stroke: var(--color-cream-stroke);
+  --action: var(--color-coral);
+  --action-ink: var(--color-creator-navy);
+  --stage: var(--color-warm-highlight);
+  --danger: var(--color-signal-red);
+  --success: var(--color-placed-green);
+  --warning: var(--color-amber-ink);
+  --focus: var(--color-creator-navy);
+  --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.24);
+
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 250ms;
+}
+
+/* Keep the two dark blocks identical. */
+.dark {
+  color-scheme: dark;
+  --surface: var(--color-creator-navy);
+  --surface-raised: var(--color-navy-raised);
+  --ink: var(--color-soft-cream);
+  --ink-muted: var(--color-navy-mist);
+  --line: var(--color-navy-line);
+  --stroke: var(--color-navy-stroke);
+  --danger: var(--color-signal-red-on-navy);
+  --success: var(--color-placed-green-on-navy);
+  --warning: var(--color-warm-highlight);
+  --focus: var(--color-warm-highlight);
+  --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.48);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --surface: var(--color-creator-navy);
+    --surface-raised: var(--color-navy-raised);
+    --ink: var(--color-soft-cream);
+    --ink-muted: var(--color-navy-mist);
+    --line: var(--color-navy-line);
+    --stroke: var(--color-navy-stroke);
+    --danger: var(--color-signal-red-on-navy);
+    --success: var(--color-placed-green-on-navy);
+    --warning: var(--color-warm-highlight);
+    --focus: var(--color-warm-highlight);
+    --elevation-float: 0 8px 24px -8px rgb(17 24 39 / 0.48);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--surface);
+    color: var(--ink);
+    caret-color: var(--ink);
+  }
+
+  ::selection {
+    background-color: var(--color-warm-highlight);
+    color: var(--color-creator-navy);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  :root:where(.dark) {
+    scrollbar-color: var(--color-navy-mist) transparent;
+    scrollbar-width: thin;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not(.light)) {
+      scrollbar-color: var(--color-navy-mist) transparent;
+      scrollbar-width: thin;
+    }
+  }
+}
