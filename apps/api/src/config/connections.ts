@@ -1,4 +1,4 @@
-import { prisma } from '@tnp/db';
+import { unscopedPrisma as prisma } from '@tnp/db';
 import { Redis } from 'ioredis';
 
 export function createConnections(redisUrl: string) {
