@@ -1,0 +1,148 @@
+import { randomBytes } from 'node:crypto';
+import { PERMISSIONS_VERSION, type LoginInput, type Role } from '@tnp/shared';
+import { AppError } from '../../utils/AppError.js';
+import { toAuthUser, toSession } from './auth.dto.js';
+import type { AuthRepository } from './auth.repository.js';
+import type { passwordService } from './password.service.js';
+import { hashToken, type Device, type TokenService } from './token.service.js';
+
+type Actor = { id: string; institutionId: string | null };
+type UserRow = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  institutionId: string | null;
+};
+
+export type AuthServiceDeps = {
+  repo: AuthRepository;
+  tokens: TokenService;
+  passwords: typeof passwordService;
+  /** Issues the id a 2FA user answers with after the password step. */
+  twoFactorChallenges: { create: (userId: string) => Promise<string> };
+};
+
+const invalidCredentials = () =>
+  new AppError('INVALID_CREDENTIALS', 401, 'The email, password or college is not correct.');
+const sessionEnded = () => new AppError('UNAUTHENTICATED', 401, 'Your session has ended.');
+
+export function createAuthService({
+  repo,
+  tokens,
+  passwords,
+  twoFactorChallenges,
+}: AuthServiceDeps) {
+  // Verifying against a hash of a random secret costs as much as a real account, so an unknown
+  // email takes as long to reject as a wrong password.
+  const dummyHash = passwords.hash(randomBytes(32).toString('hex'));
+
+  const signIn = (user: UserRow, refresh: { token: string; expiresAt: Date }) => ({
+    user: toAuthUser(user),
+    access: tokens.signAccess({
+      sub: user.id,
+      iid: user.institutionId,
+      role: user.role,
+      permsV: PERMISSIONS_VERSION,
+    }),
+    refresh: refresh.token,
+    refreshExpiresAt: refresh.expiresAt,
+  });
+
+  return {
+    /** No institution means the platform admin, who belongs to none. */
+    async login({ email, password, institution }: LoginInput, device: Device) {
+      let institutionId: string | null | undefined = null;
+      if (institution) {
+        const found = await repo.findInstitutionBySlug(institution);
+        institutionId = found?.isActive ? found.id : undefined;
+      }
+      const user =
+        institutionId === undefined ? null : await repo.findUser(institutionId, { email });
+      const valid = await passwords.verify(user?.passwordHash ?? (await dummyHash), password);
+
+      if (!user?.passwordHash || !valid || user.status === 'SUSPENDED') {
+        await repo.audit({
+          action: 'auth.login_failed',
+          actorId: user?.id ?? null,
+          institutionId: institutionId ?? null,
+          entityType: 'User',
+          entityId: user?.id ?? 'unknown',
+          ip: device.ip,
+        });
+        throw invalidCredentials();
+      }
+
+      if (passwords.needsRehash(user.passwordHash)) {
+        await repo.updateUser(user.institutionId, user.id, {
+          passwordHash: await passwords.hash(password),
+        });
+      }
+      // The second factor finishes the sign-in, including lastLoginAt and the success audit.
+      if (user.totpEnabledAt) {
+        return {
+          twoFactorRequired: true as const,
+          challengeId: await twoFactorChallenges.create(user.id),
+        };
+      }
+
+      await repo.updateUser(user.institutionId, user.id, { lastLoginAt: new Date() });
+      await repo.audit({
+        action: 'auth.login_success',
+        actorId: user.id,
+        institutionId: user.institutionId,
+        entityType: 'User',
+        entityId: user.id,
+        ip: device.ip,
+      });
+      return signIn(user, await tokens.issueRefresh(user.id, device));
+    },
+
+    async refresh(raw: string | undefined, device: Device) {
+      if (!raw) throw sessionEnded();
+      const rotated = await tokens.rotate(raw, device);
+      const user = await repo.findUser(rotated.institutionId, { id: rotated.userId });
+      if (!user || user.status === 'SUSPENDED') {
+        await tokens.revokeAll(rotated.userId);
+        throw sessionEnded();
+      }
+      return signIn(user, rotated);
+    },
+
+    async logout(raw: string | undefined) {
+      if (raw) await tokens.revoke(raw);
+    },
+
+    async logoutAll(actor: Actor, ip: string | undefined) {
+      await tokens.revokeAll(actor.id);
+      await repo.audit({
+        action: 'auth.logout_all',
+        actorId: actor.id,
+        institutionId: actor.institutionId,
+        entityType: 'User',
+        entityId: actor.id,
+        ip,
+      });
+    },
+
+    async me(actor: Actor) {
+      const user = await repo.findUser(actor.institutionId, { id: actor.id });
+      if (!user || user.status === 'SUSPENDED') throw sessionEnded();
+      return toAuthUser(user);
+    },
+
+    async sessions(actor: Actor, currentRaw: string | undefined) {
+      const rows = await repo.listSessions(actor.id, new Date());
+      const currentHash = currentRaw ? hashToken(currentRaw) : undefined;
+      return rows.map((row) => toSession(row, currentHash));
+    },
+
+    async revokeSession(actor: Actor, sessionId: string) {
+      if (!(await repo.revokeSession(actor.id, sessionId, new Date()))) {
+        throw new AppError('NOT_FOUND', 404, 'Session not found.');
+      }
+    },
+  };
+}
+
+export type AuthService = ReturnType<typeof createAuthService>;

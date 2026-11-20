@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import { ROLES } from '../permissions.js';
+import { emailSchema } from './common.js';
+import { PASSWORD_MAX_LENGTH } from './password.js';
+
+export const institutionSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(63)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  // Login only caps the length, so a stricter policy never locks out an existing password.
+  // 128 code points take at most 256 UTF-16 units.
+  password: z
+    .string()
+    .min(1)
+    .max(PASSWORD_MAX_LENGTH * 2),
+  /** Omitted only by the platform admin, who belongs to no institution. */
+  institution: institutionSlugSchema.optional(),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const authUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  role: z.enum(ROLES),
+  institutionId: z.string().nullable(),
+});
+export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const userResponseSchema = z.object({ user: authUserSchema });
+
+export const twoFactorChallengeSchema = z.object({
+  twoFactorRequired: z.literal(true),
+  challengeId: z.string(),
+});
+
+export const loginResponseSchema = z.union([userResponseSchema, twoFactorChallengeSchema]);
+export type LoginResponse = z.infer<typeof loginResponseSchema>;
+
+export const sessionSchema = z.object({
+  id: z.string(),
+  userAgent: z.string().nullable(),
+  ip: z.string().nullable(),
+  lastUsedAt: z.iso.datetime(),
+  current: z.boolean(),
+});
+export type Session = z.infer<typeof sessionSchema>;
+
+export const sessionsResponseSchema = z.object({ data: z.array(sessionSchema) });
+
+/** A session is a refresh-token family; its id survives rotation. */
+export const sessionIdParams = z.object({ id: z.uuid() });

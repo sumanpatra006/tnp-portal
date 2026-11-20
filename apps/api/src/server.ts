@@ -2,16 +2,29 @@ import { createApp } from './app.js';
 import { createConnections } from './config/connections.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
+import { apiRoutes } from './routes.js';
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL, env.NODE_ENV === 'development');
+const isProduction = env.NODE_ENV === 'production';
 const connections = createConnections(env.REDIS_URL);
+await connections.connectRedis();
 
 const app = createApp({
   logger,
   webOrigin: env.WEB_ORIGIN,
-  isProduction: env.NODE_ENV === 'production',
+  isProduction,
   healthChecks: { postgres: connections.checkDb, redis: connections.checkRedis },
+  api: apiRoutes({
+    isProduction,
+    sendCommand: connections.sendCommand,
+    jwt: {
+      privateKey: env.JWT_PRIVATE_KEY,
+      publicKey: env.JWT_PUBLIC_KEY,
+      issuer: env.JWT_ISSUER,
+      audience: env.JWT_AUDIENCE,
+    },
+  }),
 });
 
 const server = app.listen(env.PORT, () =>

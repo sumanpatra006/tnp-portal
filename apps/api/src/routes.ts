@@ -1,9 +1,14 @@
 import { Router } from 'express';
-import { issueCsrfToken } from './middleware/csrf.js';
+import type { SendCommand } from './middleware/rateLimit.js';
+import { createAuthModule } from './modules/auth/index.js';
+import type { TokenConfig } from './modules/auth/token.service.js';
+
+export type ApiDeps = { isProduction: boolean; jwt: TokenConfig; sendCommand: SendCommand };
 
 // Feature module routers are mounted here under /api/v1 as they are built.
-export function apiRoutes({ isProduction }: { isProduction: boolean }): Router {
+export function apiRoutes(deps: ApiDeps): Router {
+  const auth = createAuthModule(deps);
   const router = Router();
-  router.get('/auth/csrf', issueCsrfToken(isProduction));
+  router.use('/auth', auth.router);
   return router;
 }

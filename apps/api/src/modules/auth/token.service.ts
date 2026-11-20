@@ -10,6 +10,9 @@ const DAY_MS = 86_400_000;
 export const REFRESH_SLIDING_MS = 7 * DAY_MS;
 export const REFRESH_ABSOLUTE_MS = 30 * DAY_MS;
 
+/** Where a session is used from; stored for the sessions list. */
+export type Device = { ip?: string; userAgent?: string };
+
 export type AccessClaims = { sub: string; iid: string | null; role: Role; permsV: number };
 export type TokenConfig = {
   privateKey: string;
@@ -40,7 +43,12 @@ export function createTokenService(
 
   // 7 days from now, but never past 30 days from the start of the session (the family).
   // createdAt comes from the same clock as expiresAt, so the 30-day cap never drifts with the DB clock.
-  const nextRefresh = (userId: string, familyId: string, familyStartedAt: Date) => {
+  const nextRefresh = (
+    userId: string,
+    familyId: string,
+    familyStartedAt: Date,
+    { ip = null, userAgent = null }: { ip?: string | null; userAgent?: string | null },
+  ) => {
     const token = randomBytes(32).toString('base64url');
     const createdAt = now();
     const expiresAt = new Date(
@@ -49,7 +57,8 @@ export function createTokenService(
         familyStartedAt.getTime() + REFRESH_ABSOLUTE_MS,
       ),
     );
-    const row = { userId, familyId, tokenHash: hashToken(token), expiresAt, createdAt };
+    const tokenHash = hashToken(token);
+    const row = { userId, familyId, tokenHash, expiresAt, createdAt, ip, userAgent };
     return { token, expiresAt, row };
   };
 
@@ -79,8 +88,8 @@ export function createTokenService(
     },
 
     /** Starts a new session (a new token family), e.g. at login. */
-    async issueRefresh(userId: string) {
-      const { token, expiresAt, row } = nextRefresh(userId, randomUUID(), now());
+    async issueRefresh(userId: string, device: Device = {}) {
+      const { token, expiresAt, row } = nextRefresh(userId, randomUUID(), now(), device);
       await repo.createRefreshToken(row);
       return { token, expiresAt };
     },
@@ -89,7 +98,7 @@ export function createTokenService(
      * Swaps a refresh token for a new one in the same family. Presenting a token that was already
      * rotated means it was copied: the whole family is revoked and the reuse is audited.
      */
-    async rotate(raw: string, context: { ip?: string } = {}) {
+    async rotate(raw: string, device: Device = {}) {
       const current = await repo.findRefreshToken(hashToken(raw));
       if (!current) throw unauthenticated();
 
@@ -97,7 +106,7 @@ export function createTokenService(
         await repo.revokeFamilyForReuse(current.familyId, now(), {
           actorId: current.userId,
           institutionId: current.user.institutionId,
-          ip: context.ip,
+          ip: device.ip,
         });
         return unauthenticated();
       };
@@ -105,11 +114,16 @@ export function createTokenService(
       if (current.revokedAt) throw await revokeFamily();
       if (current.expiresAt <= now()) throw unauthenticated();
 
-      const next = nextRefresh(current.userId, current.familyId, current.familyStartedAt);
+      const next = nextRefresh(current.userId, current.familyId, current.familyStartedAt, device);
       // Lost a race with another rotation of the same token: that is reuse too.
       if (!(await repo.replaceRefreshToken(current.id, next.row, now())))
         throw await revokeFamily();
-      return { userId: current.userId, token: next.token, expiresAt: next.expiresAt };
+      return {
+        userId: current.userId,
+        institutionId: current.user.institutionId,
+        token: next.token,
+        expiresAt: next.expiresAt,
+      };
     },
 
     /** Ends one session (logout). Unknown or already revoked tokens are ignored. */

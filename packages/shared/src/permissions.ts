@@ -69,6 +69,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> =
   RECRUITER: new Set<Permission>(['recruiter:drive']),
 };
 
+/** Sent in access tokens as `perms_v`. Bump it whenever ROLE_PERMISSIONS changes. */
+export const PERMISSIONS_VERSION = 1;
+
 export function hasPermission(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role].has(permission);
 }

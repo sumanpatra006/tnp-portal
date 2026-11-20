@@ -87,6 +87,9 @@ model RefreshToken {
   familyId  String
   expiresAt DateTime
   revokedAt DateTime?
+  /// Shown in the sessions list; the newest token of a family carries the latest values.
+  userAgent String?
+  ip        String?
   createdAt DateTime  @default(now())
 
   @@index([userId])

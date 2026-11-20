@@ -26,6 +26,7 @@ const app = (healthChecks = { postgres: ok, redis: ok }) =>
     webOrigin: 'http://localhost:3000',
     isProduction: true,
     healthChecks,
+    api: express.Router(),
   });
 
 // The same error middleware createApp uses, around routes that fail on purpose.

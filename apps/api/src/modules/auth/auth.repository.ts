@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@tnp/db';
+import { forTenant, type Prisma, type PrismaClient } from '@tnp/db';
 
 type NewRefreshToken = {
   userId: string;
@@ -6,15 +6,56 @@ type NewRefreshToken = {
   tokenHash: string;
   expiresAt: Date;
   createdAt: Date;
+  ip: string | null;
+  userAgent: string | null;
 };
 type ReuseAudit = { actorId: string; institutionId: string | null; ip?: string };
+type UserKey = { id: string } | { email: string };
 
 /**
- * Refresh tokens are looked up by hash before the tenant is known and have no institutionId,
- * so this repository takes the unscoped client. It must never read tenant-owned tables.
+ * Sign-in happens before there is a tenant context, so this repository takes the unscoped client
+ * for refresh tokens (which have no institutionId), institution slugs and audit rows. Users are
+ * always read through the tenant client of the institution named at sign-in, or as the
+ * institution-less platform admin.
  */
 export function createAuthRepository(db: PrismaClient) {
+  const findUser = (institutionId: string | null, where: UserKey) =>
+    institutionId
+      ? forTenant(institutionId).user.findFirst({ where })
+      : db.user.findFirst({ where: { ...where, institutionId: null } });
+
   return {
+    findInstitutionBySlug: (slug: string) =>
+      db.institution.findUnique({ where: { slug }, select: { id: true, isActive: true } }),
+
+    findUser,
+
+    updateUser: (
+      institutionId: string | null,
+      userId: string,
+      data: { passwordHash?: string; lastLoginAt?: Date },
+    ) =>
+      institutionId
+        ? forTenant(institutionId).user.update({ where: { id: userId }, data })
+        : db.user.update({ where: { id: userId, institutionId: null }, data }),
+
+    audit: (data: Prisma.AuditLogUncheckedCreateInput) => db.auditLog.create({ data }),
+
+    listSessions: (userId: string, now: Date) =>
+      db.refreshToken.findMany({
+        where: { userId, revokedAt: null, expiresAt: { gt: now } },
+        orderBy: { createdAt: 'desc' },
+      }),
+
+    /** Ends one of the user's own sessions. False when it is not theirs or already ended. */
+    revokeSession: async (userId: string, familyId: string, now: Date) =>
+      (
+        await db.refreshToken.updateMany({
+          where: { familyId, userId, revokedAt: null },
+          data: { revokedAt: now },
+        })
+      ).count > 0,
+
     async findRefreshToken(tokenHash: string) {
       const token = await db.refreshToken.findUnique({
         where: { tokenHash },
