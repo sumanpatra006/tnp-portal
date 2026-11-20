@@ -22,6 +22,12 @@ enum UserStatus {
   SUSPENDED
 }
 
+enum VerificationTokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  INVITE
+}
+
 model Institution {
   id        String   @id @default(cuid())
   name      String
@@ -33,7 +39,9 @@ model Institution {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users User[]
+  users            User[]
+  departments      Department[]
+  studentAllowlist StudentAllowlist[]
 
   @@map("institutions")
 }
@@ -51,12 +59,107 @@ model User {
   phone           String?
   role            Role
   status          UserStatus   @default(INVITED)
+  /// Set for RECRUITER.
+  companyId       String?
   emailVerifiedAt DateTime?
   lastLoginAt     DateTime?
+  /// Encrypted at rest by the API; never stored in plain text.
+  totpSecret      String?
+  totpEnabledAt   DateTime?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
+  refreshTokens      RefreshToken[]
+  verificationTokens VerificationToken[]
+
   @@unique([institutionId, email])
   @@index([institutionId, role])
+  @@index([companyId])
   @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  /// Rotation family: reuse of a revoked token revokes the whole family.
+  familyId  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model VerificationToken {
+  id        String                @id @default(cuid())
+  userId    String
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      VerificationTokenType
+  tokenHash String                @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime              @default(now())
+
+  @@index([userId, type])
+  @@map("verification_tokens")
+}
+
+model Department {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  /// CSE, IT, CSE_AIML ...
+  code          String
+  name          String
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  studentAllowlist StudentAllowlist[]
+
+  @@unique([institutionId, code])
+  @@map("departments")
+}
+
+model StudentAllowlist {
+  id             String      @id @default(cuid())
+  institutionId  String
+  institution    Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  regNo          String
+  email          String
+  name           String
+  departmentId   String
+  department     Department  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  graduationYear Int
+  /// Set when the student registers.
+  claimedAt      DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@unique([institutionId, regNo])
+  @@unique([institutionId, email])
+  @@index([departmentId])
+  @@map("student_allowlist")
+}
+
+/// Append-only: rows are never updated or deleted.
+model AuditLog {
+  id            String   @id @default(cuid())
+  institutionId String?
+  actorId       String?
+  /// e.g. drive.publish, student.verify
+  action        String
+  entityType    String
+  entityId      String
+  before        Json?
+  after         Json?
+  ip            String?
+  createdAt     DateTime @default(now())
+
+  @@index([institutionId, entityType, entityId])
+  @@index([institutionId, createdAt])
+  @@map("audit_logs")
 }
