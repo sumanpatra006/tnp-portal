@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
+import { PortalLayout } from '@/components/portal-layout';
 
 export default function TnpLayout({ children }: { children: ReactNode }) {
-  return <div data-route-group="tnp">{children}</div>;
+  return <PortalLayout portal="tnp">{children}</PortalLayout>;
 }

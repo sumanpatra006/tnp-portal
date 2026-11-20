@@ -81,6 +81,13 @@
       transform: translateX(8px);
     }
   }
+  --animate-enter-panel-left: enter-panel-left var(--duration-slow) var(--ease-out);
+  @keyframes enter-panel-left {
+    from {
+      opacity: 0.6;
+      transform: translateX(-8px);
+    }
+  }
 
   /* --font-khand and --font-public-sans are set by next/font in apps/web. */
   --font-*: initial;
@@ -89,6 +96,7 @@
 
   --container-measure: 68ch;
   --container-panel: 420px;
+  --container-app: 1440px;
 }
 
 @utility type-display {
@@ -256,6 +264,11 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   --tw-ring-shadow: 0 0 #0000;
+}
+
+/* Edge-to-edge fields (the command palette input) draw the ring inside. */
+[cmdk-input]:focus-visible {
+  outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

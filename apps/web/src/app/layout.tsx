@@ -1,3 +1,4 @@
+import { themeScript } from '@tnp/ui/lib/shell';
 import type { Metadata } from 'next';
 import { Khand, Public_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
@@ -23,7 +24,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${khand.variable} ${publicSans.variable}`}>
+    // The theme script adds `light`/`dark` to <html> before hydration.
+    <html lang="en" className={`${khand.variable} ${publicSans.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
+import { PortalLayout } from '@/components/portal-layout';
 
 export default function PlatformLayout({ children }: { children: ReactNode }) {
-  return <div data-route-group="platform">{children}</div>;
+  return <PortalLayout portal="platform">{children}</PortalLayout>;
 }

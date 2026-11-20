@@ -1,7 +1,9 @@
 export * from './components/alert-dialog';
+export * from './components/app-shell';
 export * from './components/arch-avatar';
 export * from './components/button';
 export * from './components/checkbox';
+export * from './components/command-palette';
 export * from './components/data-table';
 export * from './components/dialog';
 export * from './components/dropdown-menu';
@@ -20,6 +22,8 @@ export * from './components/stole';
 export * from './components/switch';
 export * from './components/tag';
 export * from './components/textarea';
+export * from './components/theme-toggle';
 export * from './components/toaster';
 export * from './components/tooltip';
+export * from './lib/shell';
 export { cn } from './lib/utils';
