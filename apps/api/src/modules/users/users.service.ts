@@ -7,13 +7,15 @@ import {
   type UpdateUserInput,
 } from '@tnp/shared';
 import { AppError } from '../../utils/AppError.js';
+import type { AuditService } from '../audit/index.js';
 import type { AccountService } from '../auth/account.service.js';
 import type { AuthService } from '../auth/auth.service.js';
 import { toUserSummary } from './users.dto.js';
 import { createUsersRepository } from './users.repository.js';
 
-type Actor = { id: string };
+type Actor = { id: string; institutionId: string | null };
 type Deps = {
+  audit: Pick<AuditService, 'record'>;
   account: Pick<AccountService, 'sendInvite'>;
   auth: Pick<AuthService, 'revokeAllSessions'>;
 };
@@ -21,14 +23,28 @@ type Deps = {
 const isStaffRole = (role: string): role is StaffRole =>
   (STAFF_ROLES as readonly string[]).includes(role);
 
-export function createUsersService({ account, auth }: Deps) {
+export function createUsersService({ audit, account, auth }: Deps) {
+  const userAudit = (actor: Actor, entityId: string, action: string, change: object = {}) =>
+    audit.record({
+      institutionId: actor.institutionId,
+      actorId: actor.id,
+      action,
+      entityType: 'User',
+      entityId,
+      ...change,
+    });
+
   return {
     async invite(db: TenantPrisma, actor: Actor, input: InviteStaffInput) {
       const repo = createUsersRepository(db);
       if (await repo.findByEmail(input.email)) {
         throw new AppError('CONFLICT', 409, 'Someone with this email already has an account here.');
       }
-      const user = await repo.createInvited(input, actor.id);
+      const user = await repo.createInvited(input, (created) =>
+        userAudit(actor, created.id, 'user.invite', {
+          after: { email: input.email, role: input.role },
+        }),
+      );
       await account.sendInvite(user, await repo.institutionName());
       return toUserSummary(user);
     },
@@ -86,7 +102,8 @@ export function createUsersService({ account, auth }: Deps) {
       }
       if (audits.length === 0) return toUserSummary(user);
 
-      const updated = await repo.update(id, data, actor.id, audits);
+      const rows = audits.map(({ action, ...change }) => userAudit(actor, id, action, change));
+      const updated = await repo.update(id, data, rows);
       // A new role or a suspension must not keep working through sessions issued before it.
       if (data.role || data.status === 'SUSPENDED') await auth.revokeAllSessions(id);
       return toUserSummary(updated);

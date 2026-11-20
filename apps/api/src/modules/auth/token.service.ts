@@ -3,6 +3,7 @@ import { ROLES, type Role } from '@tnp/shared';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { AppError } from '../../utils/AppError.js';
+import { auditRecord } from '../audit/index.js';
 import type { AuthRepository } from './auth.repository.js';
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
@@ -111,11 +112,18 @@ export function createTokenService(
       if (!current) throw unauthenticated();
 
       const revokeFamily = async () => {
-        await repo.revokeFamilyForReuse(current.familyId, now(), {
-          actorId: current.userId,
-          institutionId: current.user.institutionId,
-          ip: device.ip,
-        });
+        await repo.revokeFamilyForReuse(
+          current.familyId,
+          now(),
+          auditRecord({
+            institutionId: current.user.institutionId,
+            actorId: current.userId,
+            action: 'auth.refresh_reuse',
+            entityType: 'RefreshTokenFamily',
+            entityId: current.familyId,
+            ip: device.ip,
+          }),
+        );
         return unauthenticated();
       };
 

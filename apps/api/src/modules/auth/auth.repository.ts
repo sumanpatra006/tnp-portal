@@ -9,20 +9,14 @@ type NewRefreshToken = {
   ip: string | null;
   userAgent: string | null;
 };
-type ReuseAudit = { actorId: string; institutionId: string | null; ip?: string };
 type UserKey = { id: string } | { email: string };
-
-const twoFactorAudit = (user: { id: string; institutionId: string | null }, action: string) => ({
-  action,
-  actorId: user.id,
-  institutionId: user.institutionId,
-  entityType: 'User',
-  entityId: user.id,
-});
+/** A finished audit row from the audit service, written in the same transaction as the change. */
+type AuditRow = Prisma.AuditLogUncheckedCreateInput;
 
 /**
  * Sign-in happens before there is a tenant context, so this repository takes the unscoped client
- * for refresh tokens (which have no institutionId), institution slugs and audit rows. Users are
+ * for refresh tokens (which have no institutionId), institution slugs, and audit rows that must
+ * commit with the change they record. Users are
  * always read through the tenant client of the institution named at sign-in, or as the
  * institution-less platform admin.
  */
@@ -128,39 +122,32 @@ export function createAuthRepository(db: PrismaClient) {
 
     /** Turns 2FA on with fresh recovery codes (replacing any old ones) and audits it. */
     enableTwoFactor: (
-      user: { id: string; institutionId: string | null },
+      userId: string,
       step: number,
       codeHashes: string[],
       now: Date,
-      ip: string | undefined,
+      audit: AuditRow,
     ) =>
       db.$transaction([
         db.user.update({
-          where: { id: user.id },
+          where: { id: userId },
           data: { totpEnabledAt: now, totpLastStep: step },
         }),
-        db.recoveryCode.deleteMany({ where: { userId: user.id } }),
+        db.recoveryCode.deleteMany({ where: { userId } }),
         db.recoveryCode.createMany({
-          data: codeHashes.map((codeHash) => ({ userId: user.id, codeHash })),
+          data: codeHashes.map((codeHash) => ({ userId, codeHash })),
         }),
-        db.auditLog.create({
-          data: { ...twoFactorAudit(user, 'auth.2fa_enable'), ip },
-        }),
+        db.auditLog.create({ data: audit }),
       ]),
 
-    disableTwoFactor: (
-      user: { id: string; institutionId: string | null },
-      ip: string | undefined,
-    ) =>
+    disableTwoFactor: (userId: string, audit: AuditRow) =>
       db.$transaction([
         db.user.update({
-          where: { id: user.id },
+          where: { id: userId },
           data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null },
         }),
-        db.recoveryCode.deleteMany({ where: { userId: user.id } }),
-        db.auditLog.create({
-          data: { ...twoFactorAudit(user, 'auth.2fa_disable'), ip },
-        }),
+        db.recoveryCode.deleteMany({ where: { userId } }),
+        db.auditLog.create({ data: audit }),
       ]),
 
     /** Records an accepted TOTP step; false if this or a later step was already used (replay). */
@@ -176,21 +163,14 @@ export function createAuthRepository(db: PrismaClient) {
       ).count > 0,
 
     /** Spends one unused recovery code and audits it; false if there is no such unused code. */
-    useRecoveryCode: (
-      user: { id: string; institutionId: string | null },
-      codeHash: string,
-      now: Date,
-      ip: string | undefined,
-    ) =>
+    useRecoveryCode: (userId: string, codeHash: string, now: Date, audit: AuditRow) =>
       db.$transaction(async (tx) => {
         const { count } = await tx.recoveryCode.updateMany({
-          where: { userId: user.id, codeHash, usedAt: null },
+          where: { userId, codeHash, usedAt: null },
           data: { usedAt: now },
         });
         if (count === 0) return false;
-        await tx.auditLog.create({
-          data: { ...twoFactorAudit(user, 'auth.2fa_recovery_used'), ip },
-        });
+        await tx.auditLog.create({ data: audit });
         return true;
       }),
 
@@ -209,28 +189,19 @@ export function createAuthRepository(db: PrismaClient) {
     /** Sets the password, ends every session and audits it, all or nothing. */
     resetPassword: (
       tokenId: string,
-      user: { id: string; institutionId: string | null },
+      userId: string,
       passwordHash: string,
       now: Date,
-      ip: string | undefined,
+      audit: AuditRow,
     ) =>
       db.$transaction(async (tx) => {
         if (!(await consume(tx, tokenId, now))) return false;
-        await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+        await tx.user.update({ where: { id: userId }, data: { passwordHash } });
         await tx.refreshToken.updateMany({
-          where: { userId: user.id, revokedAt: null },
+          where: { userId, revokedAt: null },
           data: { revokedAt: now },
         });
-        await tx.auditLog.create({
-          data: {
-            action: 'auth.password_reset',
-            actorId: user.id,
-            institutionId: user.institutionId,
-            entityType: 'User',
-            entityId: user.id,
-            ip,
-          },
-        });
+        await tx.auditLog.create({ data: audit });
         return true;
       }),
 
@@ -242,8 +213,6 @@ export function createAuthRepository(db: PrismaClient) {
       institutionId
         ? forTenant(institutionId).user.update({ where: { id: userId }, data })
         : db.user.update({ where: { id: userId, institutionId: null }, data }),
-
-    audit: (data: Prisma.AuditLogUncheckedCreateInput) => db.auditLog.create({ data }),
 
     listSessions: (userId: string, now: Date) =>
       db.refreshToken.findMany({
@@ -287,20 +256,13 @@ export function createAuthRepository(db: PrismaClient) {
         return true;
       }),
 
-    revokeFamilyForReuse: (familyId: string, now: Date, audit: ReuseAudit) =>
+    revokeFamilyForReuse: (familyId: string, now: Date, audit: AuditRow) =>
       db.$transaction([
         db.refreshToken.updateMany({
           where: { familyId, revokedAt: null },
           data: { revokedAt: now },
         }),
-        db.auditLog.create({
-          data: {
-            ...audit,
-            action: 'auth.refresh_reuse',
-            entityType: 'RefreshTokenFamily',
-            entityId: familyId,
-          },
-        }),
+        db.auditLog.create({ data: audit }),
       ]),
 
     revokeByHash: (tokenHash: string, now: Date) =>

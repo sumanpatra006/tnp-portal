@@ -4,6 +4,7 @@ import { generateSecret, generateURI, verify } from 'otplib';
 import QRCode from 'qrcode';
 import { AppError } from '../../utils/AppError.js';
 import { decrypt, encrypt } from '../../utils/crypto.js';
+import { auditRecord } from '../audit/index.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { AuthService } from './auth.service.js';
 import type { passwordService } from './password.service.js';
@@ -44,6 +45,16 @@ const newRecoveryCode = () => {
 };
 const recoveryHash = (code: string) => hashToken(code.replace('-', '').toLowerCase());
 
+const twoFactorAudit = (user: User, action: string, ip: string | undefined) =>
+  auditRecord({
+    institutionId: user.institutionId,
+    actorId: user.id,
+    action,
+    entityType: 'User',
+    entityId: user.id,
+    ip,
+  });
+
 export function createTwoFactorService({
   repo,
   auth,
@@ -75,7 +86,8 @@ export function createTwoFactorService({
       const step = await totpStep(user, code);
       return step !== null && (await repo.recordTotpStep(user.id, step));
     }
-    return repo.useRecoveryCode(user, recoveryHash(code), new Date(), ip);
+    const audit = twoFactorAudit(user, 'auth.2fa_recovery_used', ip);
+    return repo.useRecoveryCode(user.id, recoveryHash(code), new Date(), audit);
   };
 
   return {
@@ -101,7 +113,13 @@ export function createTwoFactorService({
 
       const recoveryCodes = Array.from({ length: RECOVERY_CODE_COUNT }, newRecoveryCode);
       const now = new Date();
-      await repo.enableTwoFactor(user, step, recoveryCodes.map(recoveryHash), now, device.ip);
+      await repo.enableTwoFactor(
+        user.id,
+        step,
+        recoveryCodes.map(recoveryHash),
+        now,
+        twoFactorAudit(user, 'auth.2fa_enable', device.ip),
+      );
       // A fresh session, so the "setup required" mark on the old access token goes away.
       const session = await auth.startSession({ ...user, totpEnabledAt: now }, device);
       return { session, recoveryCodes };
@@ -125,7 +143,7 @@ export function createTwoFactorService({
         throw new AppError('INVALID_CREDENTIALS', 401, 'The password is not correct.');
       }
       if (!(await checkCode(user, code, device.ip))) throw wrongCode();
-      await repo.disableTwoFactor(user, device.ip);
+      await repo.disableTwoFactor(user.id, twoFactorAudit(user, 'auth.2fa_disable', device.ip));
       // Re-issue the session so roles that require 2FA are sent to setup straight away.
       return auth.startSession({ ...user, totpEnabledAt: null }, device);
     },

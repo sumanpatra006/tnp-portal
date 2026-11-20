@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { isCommonPassword } from '../../assets/common-passwords.js';
 import type { Mailer } from '../../config/mailer.js';
 import { AppError } from '../../utils/AppError.js';
+import { auditRecord } from '../audit/index.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { passwordService } from './password.service.js';
 import { hashToken } from './token.service.js';
@@ -154,7 +155,17 @@ export function createAccountService({
       const row = await redeemable(token, 'PASSWORD_RESET');
       checkPolicy(row.user, password);
       const hash = await passwords.hash(password);
-      if (!(await repo.resetPassword(row.id, row.user, hash, new Date(), ip))) throw invalidToken();
+      const audit = auditRecord({
+        institutionId: row.user.institutionId,
+        actorId: row.user.id,
+        action: 'auth.password_reset',
+        entityType: 'User',
+        entityId: row.user.id,
+        ip,
+      });
+      if (!(await repo.resetPassword(row.id, row.user.id, hash, new Date(), audit))) {
+        throw invalidToken();
+      }
     },
 
     /** Emails a 7-day link with which an invited user sets their password. */

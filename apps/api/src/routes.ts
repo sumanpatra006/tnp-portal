@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Logger } from 'pino';
 import type { Mailer } from './config/mailer.js';
 import type { SendCommand } from './middleware/rateLimit.js';
+import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createUsersModule } from './modules/users/index.js';
 import type { TokenConfig } from './modules/auth/token.service.js';
@@ -18,9 +19,11 @@ export type ApiDeps = {
 
 // Feature module routers are mounted here under /api/v1 as they are built.
 export function apiRoutes(deps: ApiDeps): Router {
-  const auth = createAuthModule(deps);
+  const audit = createAuditService();
+  const auth = createAuthModule({ ...deps, audit });
   const router = Router();
   router.use('/auth', auth.router);
-  router.use('/users', createUsersModule(auth).router);
+  router.use('/users', createUsersModule({ ...auth, audit }).router);
+  router.use('/audit', createAuditModule(audit, auth.authenticate).router);
   return router;
 }

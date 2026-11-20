@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
 import type { Logger } from 'pino';
 import type { Mailer } from '../../config/mailer.js';
+import type { AuditService } from '../audit/index.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { createRateLimiters, type SendCommand } from '../../middleware/rateLimit.js';
 import { createAccountService } from './account.service.js';
@@ -24,6 +25,7 @@ export function createAuthModule(deps: {
   mailer: Mailer;
   webOrigin: string;
   logger: Logger;
+  audit: AuditService;
 }) {
   const repo = createAuthRepository(unscopedPrisma);
   const tokens = createTokenService(deps.jwt, repo);
@@ -65,6 +67,7 @@ export function createAuthModule(deps: {
 
   const service = createAuthService({
     repo,
+    audit: deps.audit,
     tokens,
     passwords: passwordService,
     twoFactorChallenges,

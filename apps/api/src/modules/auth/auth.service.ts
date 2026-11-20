@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { PERMISSIONS_VERSION, requiresTwoFactor, type LoginInput, type Role } from '@tnp/shared';
 import { AppError } from '../../utils/AppError.js';
+import type { AuditService } from '../audit/index.js';
 import { toAuthUser, toSession } from './auth.dto.js';
 import type { AuthRepository } from './auth.repository.js';
 import type { passwordService } from './password.service.js';
@@ -18,6 +19,7 @@ type UserRow = {
 
 export type AuthServiceDeps = {
   repo: AuthRepository;
+  audit: Pick<AuditService, 'log'>;
   tokens: TokenService;
   passwords: typeof passwordService;
   /** Issues the id a 2FA user answers with after the password step. */
@@ -32,6 +34,7 @@ const sessionEnded = () => new AppError('UNAUTHENTICATED', 401, 'Your session ha
 
 export function createAuthService({
   repo,
+  audit,
   tokens,
   passwords,
   twoFactorChallenges,
@@ -56,7 +59,7 @@ export function createAuthService({
   /** The last step of every sign-in: lastLoginAt, the success audit, and a new session. */
   const completeSignIn = async (user: UserRow, device: Device) => {
     await repo.updateUser(user.institutionId, user.id, { lastLoginAt: new Date() });
-    await repo.audit({
+    await audit.log({
       action: 'auth.login_success',
       actorId: user.id,
       institutionId: user.institutionId,
@@ -83,7 +86,7 @@ export function createAuthService({
       const valid = await passwords.verify(user?.passwordHash ?? (await dummyHash), password);
 
       if (!user?.passwordHash || !valid || user.status === 'SUSPENDED') {
-        await repo.audit({
+        await audit.log({
           action: 'auth.login_failed',
           actorId: user?.id ?? null,
           institutionId: institutionId ?? null,
@@ -126,7 +129,7 @@ export function createAuthService({
 
     async logoutAll(actor: Actor, ip: string | undefined) {
       await tokens.revokeAll(actor.id);
-      await repo.audit({
+      await audit.log({
         action: 'auth.logout_all',
         actorId: actor.id,
         institutionId: actor.institutionId,

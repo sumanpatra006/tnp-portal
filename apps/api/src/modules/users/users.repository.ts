@@ -1,7 +1,8 @@
 import type { Prisma, TenantPrisma, UserStatus } from '@tnp/db';
 import type { InviteStaffInput, StaffRole } from '@tnp/shared';
 
-type Audit = { action: string; before?: Prisma.InputJsonValue; after?: Prisma.InputJsonValue };
+/** Finished audit rows from the audit service, written in the same transaction as the change. */
+type AuditRow = Prisma.AuditLogUncheckedCreateInput;
 
 /** Every query goes through the request's tenant client, so it only sees this institution. */
 export function createUsersRepository(db: TenantPrisma) {
@@ -20,42 +21,21 @@ export function createUsersRepository(db: TenantPrisma) {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
 
-    createInvited: (input: InviteStaffInput, actorId: string) =>
+    /** `audit` builds the row once the new user's id is known. */
+    createInvited: (input: InviteStaffInput, audit: (user: { id: string }) => AuditRow) =>
       db.$transaction(async (tx) => {
         // institutionId is stamped by the tenant client.
         const user = await tx.user.create({
           data: { ...input, status: 'INVITED' },
         });
-        await tx.auditLog.create({
-          data: {
-            actorId,
-            action: 'user.invite',
-            entityType: 'User',
-            entityId: user.id,
-            after: { email: user.email, role: user.role },
-          },
-        });
+        await tx.auditLog.create({ data: audit(user) });
         return user;
       }),
 
-    update: (
-      id: string,
-      data: { role?: StaffRole; status?: UserStatus },
-      actorId: string,
-      audits: Audit[],
-    ) =>
+    update: (id: string, data: { role?: StaffRole; status?: UserStatus }, audits: AuditRow[]) =>
       db.$transaction(async (tx) => {
         const user = await tx.user.update({ where: { id }, data });
-        for (const audit of audits) {
-          await tx.auditLog.create({
-            data: {
-              ...audit,
-              actorId,
-              entityType: 'User',
-              entityId: id,
-            },
-          });
-        }
+        await tx.auditLog.createMany({ data: audits });
         return user;
       }),
   };
