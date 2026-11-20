@@ -4,6 +4,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
+import { csrfProtection } from './middleware/csrf.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
 import { requestId } from './middleware/requestId.js';
@@ -31,7 +32,7 @@ export function createApp({ logger, webOrigin, isProduction, healthChecks }: App
   app.use(cookieParser());
 
   app.use(healthRoutes(healthChecks));
-  app.use('/api/v1', apiRoutes());
+  app.use('/api/v1', csrfProtection, apiRoutes({ isProduction }));
 
   app.use(notFound);
   app.use(errorHandler(isProduction));
