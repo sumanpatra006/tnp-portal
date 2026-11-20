@@ -1,7 +1,8 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
 import { createTestTenant, dropTenants } from '@tnp/db/testing';
 import type { Express } from 'express';
+import { generate, generateSecret } from 'otplib';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import type { RedisReply } from 'rate-limit-redis';
@@ -10,12 +11,17 @@ import { afterAll, beforeAll } from 'vitest';
 import { createApp } from '../app.js';
 import type { Mail } from '../config/mailer.js';
 import { passwordService } from '../modules/auth/password.service.js';
+import { encrypt } from '../utils/crypto.js';
 import { apiRoutes } from '../routes.js';
 
 /** Integration-test helpers: the real app on the test database and Redis, with mail captured. */
 
 export const PASSWORD = 'correct horse battery staple';
 export const WEB_ORIGIN = 'http://localhost:3000';
+/** The app under test encrypts TOTP secrets with this key, so tests can seed 2FA users. */
+const TOTP_KEY = randomBytes(32);
+/** Raw TOTP secrets of users made with `twoFactor: true`, by user id. */
+const totpSecrets = new Map<string, string>();
 
 /** The full app, with outgoing mail kept in `mails` instead of sent. */
 export function createTestApp() {
@@ -40,6 +46,7 @@ export function createTestApp() {
         },
       },
       webOrigin: WEB_ORIGIN,
+      totpEncryptionKey: TOTP_KEY,
       logger,
       jwt: {
         privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
@@ -105,6 +112,17 @@ export class Browser {
   login(email: string, institution?: string, password = PASSWORD) {
     return this.send('post', '/api/v1/auth/login', { email, password, institution });
   }
+
+  /** Full sign-in: the password step, then the authenticator code if the user has 2FA. */
+  async signIn(user: { id: string; email: string }, institution?: string) {
+    const res = await this.login(user.email, institution);
+    const { challengeId } = res.body as { challengeId?: string };
+    if (!challengeId) return res;
+    // Each code works once; forget the last used step so a test can sign in twice in 30 s.
+    await unscopedPrisma.user.update({ where: { id: user.id }, data: { totpLastStep: null } });
+    const code = await generate({ secret: totpSecrets.get(user.id) ?? '' });
+    return this.send('post', '/api/v1/auth/2fa/challenge', { challengeId, code });
+  }
 }
 
 type UserOverrides = Partial<{
@@ -112,8 +130,9 @@ type UserOverrides = Partial<{
   status: 'ACTIVE' | 'SUSPENDED' | 'INVITED';
   passwordHash: string | null;
   email: string;
-  totpEnabledAt: Date;
   emailVerifiedAt: Date;
+  /** Turns on 2FA with a known secret, so `Browser.signIn` can answer the challenge. */
+  twoFactor: boolean;
 }>;
 
 /** Two throwaway colleges for the file, and a factory for users in them (or the platform). */
@@ -144,18 +163,23 @@ export function useColleges() {
     await unscopedPrisma.user.deleteMany({ where: { id: { in: platformUsers } } });
   });
 
-  async function makeUser(institutionId: string | null, data: UserOverrides = {}) {
+  async function makeUser(institutionId: string | null, overrides: UserOverrides = {}) {
+    const { twoFactor = false, ...data } = overrides;
+    const secret = twoFactor ? generateSecret() : undefined;
     const user = await unscopedPrisma.user.create({
       data: {
         institutionId,
         email: `${randomUUID()}@example.test`,
         name: 'Sample User',
-        role: institutionId ? 'TNP_OFFICER' : 'SUPER_ADMIN',
+        // A role that needs no 2FA, unless a test asks for one.
+        role: institutionId ? 'TNP_STAFF' : 'SUPER_ADMIN',
         status: 'ACTIVE',
         passwordHash: await passwordService.hash(PASSWORD),
+        ...(secret ? { totpSecret: encrypt(TOTP_KEY, secret), totpEnabledAt: new Date() } : {}),
         ...data,
       },
     });
+    if (secret) totpSecrets.set(user.id, secret);
     if (!institutionId) platformUsers.push(user.id);
     return user;
   }

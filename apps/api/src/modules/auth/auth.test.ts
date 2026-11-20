@@ -21,7 +21,7 @@ describe('auth endpoints', () => {
         id: user.id,
         name: user.name,
         email: user.email,
-        role: 'TNP_OFFICER',
+        role: 'TNP_STAFF',
         institutionId: collegeA.id,
       },
     });
@@ -194,7 +194,7 @@ describe('auth endpoints', () => {
   });
 
   it('asks a 2FA user for the second factor without signing them in', async () => {
-    const user = await makeUser(collegeA.id, { totpEnabledAt: new Date() });
+    const user = await makeUser(collegeA.id, { twoFactor: true });
     const browser = new Browser(app);
     const res = await browser.login(user.email, collegeA.slug);
     expect(res.body).toEqual({

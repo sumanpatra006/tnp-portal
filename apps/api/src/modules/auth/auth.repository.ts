@@ -12,6 +12,14 @@ type NewRefreshToken = {
 type ReuseAudit = { actorId: string; institutionId: string | null; ip?: string };
 type UserKey = { id: string } | { email: string };
 
+const twoFactorAudit = (user: { id: string; institutionId: string | null }, action: string) => ({
+  action,
+  actorId: user.id,
+  institutionId: user.institutionId,
+  entityType: 'User',
+  entityId: user.id,
+});
+
 /**
  * Sign-in happens before there is a tenant context, so this repository takes the unscoped client
  * for refresh tokens (which have no institutionId), institution slugs and audit rows. Users are
@@ -80,6 +88,7 @@ export function createAuthRepository(db: PrismaClient) {
               name: true,
               role: true,
               status: true,
+              totpEnabledAt: true,
               institution: { select: { name: true } },
             },
           },
@@ -115,6 +124,74 @@ export function createAuthRepository(db: PrismaClient) {
         return tx.user.create({
           data: { ...user, role: 'STUDENT', status: 'ACTIVE', consentAt: now },
         });
+      }),
+
+    /** Turns 2FA on with fresh recovery codes (replacing any old ones) and audits it. */
+    enableTwoFactor: (
+      user: { id: string; institutionId: string | null },
+      step: number,
+      codeHashes: string[],
+      now: Date,
+      ip: string | undefined,
+    ) =>
+      db.$transaction([
+        db.user.update({
+          where: { id: user.id },
+          data: { totpEnabledAt: now, totpLastStep: step },
+        }),
+        db.recoveryCode.deleteMany({ where: { userId: user.id } }),
+        db.recoveryCode.createMany({
+          data: codeHashes.map((codeHash) => ({ userId: user.id, codeHash })),
+        }),
+        db.auditLog.create({
+          data: { ...twoFactorAudit(user, 'auth.2fa_enable'), ip },
+        }),
+      ]),
+
+    disableTwoFactor: (
+      user: { id: string; institutionId: string | null },
+      ip: string | undefined,
+    ) =>
+      db.$transaction([
+        db.user.update({
+          where: { id: user.id },
+          data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null },
+        }),
+        db.recoveryCode.deleteMany({ where: { userId: user.id } }),
+        db.auditLog.create({
+          data: { ...twoFactorAudit(user, 'auth.2fa_disable'), ip },
+        }),
+      ]),
+
+    /** Records an accepted TOTP step; false if this or a later step was already used (replay). */
+    recordTotpStep: async (userId: string, step: number) =>
+      (
+        await db.user.updateMany({
+          where: {
+            id: userId,
+            OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }],
+          },
+          data: { totpLastStep: step },
+        })
+      ).count > 0,
+
+    /** Spends one unused recovery code and audits it; false if there is no such unused code. */
+    useRecoveryCode: (
+      user: { id: string; institutionId: string | null },
+      codeHash: string,
+      now: Date,
+      ip: string | undefined,
+    ) =>
+      db.$transaction(async (tx) => {
+        const { count } = await tx.recoveryCode.updateMany({
+          where: { userId: user.id, codeHash, usedAt: null },
+          data: { usedAt: now },
+        });
+        if (count === 0) return false;
+        await tx.auditLog.create({
+          data: { ...twoFactorAudit(user, 'auth.2fa_recovery_used'), ip },
+        });
+        return true;
       }),
 
     /** Sets the first password and activates the invited account, all or nothing. */
@@ -160,7 +237,7 @@ export function createAuthRepository(db: PrismaClient) {
     updateUser: (
       institutionId: string | null,
       userId: string,
-      data: { passwordHash?: string; lastLoginAt?: Date },
+      data: { passwordHash?: string; lastLoginAt?: Date; totpSecret?: string; totpLastStep?: null },
     ) =>
       institutionId
         ? forTenant(institutionId).user.update({ where: { id: userId }, data })

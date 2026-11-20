@@ -1,14 +1,17 @@
 import type {
   AcceptInviteInput,
+  DisableTwoFactorInput,
   ForgotPasswordInput,
   LoginInput,
   RegisterStudentInput,
   ResetPasswordInput,
+  TwoFactorChallengeAnswer,
 } from '@tnp/shared';
 import type { Request, RequestHandler, Response } from 'express';
 import { AppError } from '../../utils/AppError.js';
 import type { AccountService } from './account.service.js';
 import type { AuthService } from './auth.service.js';
+import type { TwoFactorService } from './two-factor.service.js';
 import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from './cookies.js';
 import type { Device } from './token.service.js';
 
@@ -30,6 +33,7 @@ const actor = (req: Request) => {
 export function createAuthController(
   service: AuthService,
   account: AccountService,
+  twoFactor: TwoFactorService,
   isProduction: boolean,
 ) {
   const signedIn = (res: Response, session: Awaited<ReturnType<AuthService['refresh']>>) => {
@@ -96,6 +100,27 @@ export function createAuthController(
       const session = await service.startSession(user, device(req));
       setAuthCookies(res, session, isProduction);
       res.status(201).json({ user: session.user });
+    }) satisfies RequestHandler,
+
+    twoFactorSetup: (async (req, res) => {
+      res.json(await twoFactor.setup(actor(req)));
+    }) satisfies RequestHandler,
+
+    twoFactorEnable: (async (req, res) => {
+      const { code } = req.body as { code: string };
+      const { session, recoveryCodes } = await twoFactor.enable(actor(req), code, device(req));
+      setAuthCookies(res, session, isProduction);
+      res.json({ user: session.user, recoveryCodes });
+    }) satisfies RequestHandler,
+
+    twoFactorChallenge: (async (req, res) => {
+      const answer = req.body as TwoFactorChallengeAnswer;
+      signedIn(res, await twoFactor.answerChallenge(answer, device(req)));
+    }) satisfies RequestHandler,
+
+    twoFactorDisable: (async (req, res) => {
+      const input = req.body as DisableTwoFactorInput;
+      signedIn(res, await twoFactor.disable(actor(req), input, device(req)));
     }) satisfies RequestHandler,
 
     inviteDetails: (async (req, res) => {

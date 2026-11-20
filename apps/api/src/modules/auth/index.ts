@@ -11,12 +11,15 @@ import { authRoutes } from './auth.routes.js';
 import { createAuthService } from './auth.service.js';
 import { passwordService } from './password.service.js';
 import { createTokenService, hashToken, type TokenConfig } from './token.service.js';
+import { createTwoFactorService } from './two-factor.service.js';
 
 const TWO_FACTOR_CHALLENGE_SECONDS = 300;
+const FIFTEEN_MINUTES = 15 * 60_000;
 
 export function createAuthModule(deps: {
   isProduction: boolean;
   jwt: TokenConfig;
+  totpEncryptionKey: Buffer;
   sendCommand: SendCommand;
   mailer: Mailer;
   webOrigin: string;
@@ -25,25 +28,39 @@ export function createAuthModule(deps: {
   const repo = createAuthRepository(unscopedPrisma);
   const tokens = createTokenService(deps.jwt, repo);
   const { authLimiter, rateLimit } = createRateLimiters(deps.sendCommand);
-  const userLimiter = rateLimit('email-request', {
-    windowMs: 15 * 60_000,
+  const perUser = (name: string) =>
+    rateLimit(name, { windowMs: FIFTEEN_MINUTES, max: 5, key: (req) => req.user?.id ?? '' });
+  const challengeLimiter = rateLimit('2fa-challenge', {
+    windowMs: FIFTEEN_MINUTES,
     max: 5,
-    key: (req) => req.user?.id ?? '',
+    key: (req) => {
+      const id = (req.body as { challengeId?: unknown } | undefined)?.challengeId;
+      return typeof id === 'string' ? id : '';
+    },
   });
 
-  // Short-lived, single-user challenge ids in Redis, stored hashed like every other token.
+  // Short-lived challenge ids in Redis, stored hashed like every other token.
+  const challengeKey = (id: string) => `2fa:challenge:${hashToken(id)}`;
   const twoFactorChallenges = {
-    async create(userId: string) {
+    async create(user: { id: string; institutionId: string | null }) {
       const id = randomBytes(32).toString('base64url');
+      const value = `${user.institutionId ?? ''}:${user.id}`;
       await deps.sendCommand(
         'SET',
-        `2fa:challenge:${hashToken(id)}`,
-        userId,
+        challengeKey(id),
+        value,
         'EX',
         String(TWO_FACTOR_CHALLENGE_SECONDS),
       );
       return id;
     },
+    async find(id: string) {
+      const value = await deps.sendCommand('GET', challengeKey(id));
+      if (typeof value !== 'string') return null;
+      const [institutionId = '', userId = ''] = value.split(':');
+      return { id: userId, institutionId: institutionId || null };
+    },
+    consume: async (id: string) => (await deps.sendCommand('DEL', challengeKey(id))) === 1,
   };
 
   const service = createAuthService({
@@ -61,12 +78,23 @@ export function createAuthModule(deps: {
       task().catch((err: unknown) => deps.logger.error({ err }, 'background task failed'));
     },
   });
+  const twoFactor = createTwoFactorService({
+    repo,
+    auth: service,
+    passwords: passwordService,
+    challenges: twoFactorChallenges,
+    encryptionKey: deps.totpEncryptionKey,
+  });
   const requireUser = authenticate(tokens);
+
   return {
-    router: authRoutes(createAuthController(service, account, deps.isProduction), {
+    router: authRoutes(createAuthController(service, account, twoFactor, deps.isProduction), {
       authenticate: requireUser,
+      authenticateForSetup: authenticate(tokens, { allowTwoFactorSetup: true }),
       authLimiter,
-      userLimiter,
+      userLimiter: perUser('email-request'),
+      twoFactorLimiter: perUser('2fa'),
+      challengeLimiter,
       isProduction: deps.isProduction,
     }),
     /** For other modules' routes. */

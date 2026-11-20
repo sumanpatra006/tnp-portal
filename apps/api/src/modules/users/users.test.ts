@@ -18,9 +18,9 @@ const STAFF_PASSWORD = 'a long staff passphrase';
 
 /** A signed-in college admin of `college`. */
 async function adminOf(college: { id: string; slug: string }) {
-  const admin = await makeUser(college.id, { role: 'COLLEGE_ADMIN' });
+  const admin = await makeUser(college.id, { role: 'COLLEGE_ADMIN', twoFactor: true });
   const browser = new Browser(app);
-  await browser.login(admin.email, college.slug);
+  await browser.signIn(admin, college.slug);
   return { admin, browser };
 }
 
@@ -99,11 +99,11 @@ describe('staff invites', () => {
   });
 
   it('only admins with staff:manage can invite, and only into staff roles', async () => {
-    const officer = await makeUser(collegeA.id, { role: 'TNP_OFFICER' });
+    const officer = await makeUser(collegeA.id, { role: 'TNP_OFFICER', twoFactor: true });
     const browser = new Browser(app);
-    await browser.login(officer.email, collegeA.slug);
+    await browser.signIn(officer, collegeA.slug);
     const forbidden = await invite(browser, { email: newEmail(), name: 'X', role: 'TNP_STAFF' });
-    expect(forbidden.status).toBe(403);
+    expect(errorCode(forbidden)).toBe('FORBIDDEN');
 
     const { browser: admin } = await adminOf(collegeA);
     for (const role of ['STUDENT', 'RECRUITER', 'SUPER_ADMIN']) {
@@ -235,10 +235,10 @@ describe('managing users', () => {
   });
 
   it('needs staff:manage', async () => {
-    const staff = await makeUser(collegeA.id, { role: 'TNP_OFFICER' });
+    const staff = await makeUser(collegeA.id, { role: 'TNP_OFFICER', twoFactor: true });
     const browser = new Browser(app);
-    await browser.login(staff.email, collegeA.slug);
-    expect((await browser.send('get', '/api/v1/users')).status).toBe(403);
+    await browser.signIn(staff, collegeA.slug);
+    expect(errorCode(await browser.send('get', '/api/v1/users'))).toBe('FORBIDDEN');
     expect((await new Browser(app).send('get', '/api/v1/users')).status).toBe(401);
   });
 });

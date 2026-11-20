@@ -20,6 +20,11 @@ const envSchema = z.object({
   JWT_PUBLIC_KEY: pem('PUBLIC KEY'),
   JWT_ISSUER: z.string().min(1),
   JWT_AUDIENCE: z.string().min(1),
+  /** 32 random bytes, base64: encrypts TOTP secrets at rest. */
+  TOTP_ENCRYPTION_KEY: z
+    .base64()
+    .transform((v) => Buffer.from(v, 'base64'))
+    .refine((key) => key.length === 32, 'must be 32 bytes, base64-encoded'),
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).default('smtp://localhost:1025'),
   MAIL_FROM: z.string().min(3).default('T&P Portal <no-reply@localhost>'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),

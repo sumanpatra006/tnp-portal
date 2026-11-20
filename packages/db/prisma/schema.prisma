@@ -66,6 +66,8 @@ model User {
   /// Encrypted at rest by the API; never stored in plain text.
   totpSecret      String?
   totpEnabledAt   DateTime?
+  /// Last accepted TOTP time step; a code at or before it is a replay.
+  totpLastStep    Int?
   /// When the user agreed to the data-processing notice (DPDP Act 2023) at sign-up.
   consentAt       DateTime?
   createdAt       DateTime     @default(now())
@@ -73,6 +75,7 @@ model User {
 
   refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
+  recoveryCodes      RecoveryCode[]
 
   @@unique([institutionId, email])
   @@index([institutionId, role])
@@ -111,6 +114,19 @@ model VerificationToken {
 
   @@index([userId, type])
   @@map("verification_tokens")
+}
+
+/// Single-use 2FA recovery codes, stored as SHA-256 hashes.
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, codeHash])
+  @@map("recovery_codes")
 }
 
 model Department {

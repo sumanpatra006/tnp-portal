@@ -9,6 +9,7 @@ import type { TokenConfig } from './modules/auth/token.service.js';
 export type ApiDeps = {
   isProduction: boolean;
   jwt: TokenConfig;
+  totpEncryptionKey: Buffer;
   sendCommand: SendCommand;
   mailer: Mailer;
   webOrigin: string;

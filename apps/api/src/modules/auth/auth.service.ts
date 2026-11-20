@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { PERMISSIONS_VERSION, type LoginInput, type Role } from '@tnp/shared';
+import { PERMISSIONS_VERSION, requiresTwoFactor, type LoginInput, type Role } from '@tnp/shared';
 import { AppError } from '../../utils/AppError.js';
 import { toAuthUser, toSession } from './auth.dto.js';
 import type { AuthRepository } from './auth.repository.js';
@@ -13,6 +13,7 @@ type UserRow = {
   email: string;
   role: Role;
   institutionId: string | null;
+  totpEnabledAt: Date | null;
 };
 
 export type AuthServiceDeps = {
@@ -20,7 +21,9 @@ export type AuthServiceDeps = {
   tokens: TokenService;
   passwords: typeof passwordService;
   /** Issues the id a 2FA user answers with after the password step. */
-  twoFactorChallenges: { create: (userId: string) => Promise<string> };
+  twoFactorChallenges: {
+    create: (user: { id: string; institutionId: string | null }) => Promise<string>;
+  };
 };
 
 const invalidCredentials = () =>
@@ -44,12 +47,29 @@ export function createAuthService({
       iid: user.institutionId,
       role: user.role,
       permsV: PERMISSIONS_VERSION,
+      tfr: requiresTwoFactor(user.role) && !user.totpEnabledAt,
     }),
     refresh: refresh.token,
     refreshExpiresAt: refresh.expiresAt,
   });
 
+  /** The last step of every sign-in: lastLoginAt, the success audit, and a new session. */
+  const completeSignIn = async (user: UserRow, device: Device) => {
+    await repo.updateUser(user.institutionId, user.id, { lastLoginAt: new Date() });
+    await repo.audit({
+      action: 'auth.login_success',
+      actorId: user.id,
+      institutionId: user.institutionId,
+      entityType: 'User',
+      entityId: user.id,
+      ip: device.ip,
+    });
+    return signIn(user, await tokens.issueRefresh(user.id, device));
+  };
+
   return {
+    completeSignIn,
+
     /** Signs a user in without a password step, e.g. right after they accept an invite. */
     startSession: async (user: UserRow, device: Device) =>
       signIn(user, await tokens.issueRefresh(user.id, device)),
@@ -83,20 +103,10 @@ export function createAuthService({
       if (user.totpEnabledAt) {
         return {
           twoFactorRequired: true as const,
-          challengeId: await twoFactorChallenges.create(user.id),
+          challengeId: await twoFactorChallenges.create(user),
         };
       }
-
-      await repo.updateUser(user.institutionId, user.id, { lastLoginAt: new Date() });
-      await repo.audit({
-        action: 'auth.login_success',
-        actorId: user.id,
-        institutionId: user.institutionId,
-        entityType: 'User',
-        entityId: user.id,
-        ip: device.ip,
-      });
-      return signIn(user, await tokens.issueRefresh(user.id, device));
+      return completeSignIn(user, device);
     },
 
     async refresh(raw: string | undefined, device: Device) {

@@ -21,6 +21,7 @@ const app = createApp({
     sendCommand: connections.sendCommand,
     mailer: createMailer(env.SMTP_URL, env.MAIL_FROM, logger),
     webOrigin: env.WEB_ORIGIN,
+    totpEncryptionKey: env.TOTP_ENCRYPTION_KEY,
     logger,
     jwt: {
       privateKey: env.JWT_PRIVATE_KEY,

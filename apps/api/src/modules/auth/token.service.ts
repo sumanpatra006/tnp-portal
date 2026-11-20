@@ -13,7 +13,14 @@ export const REFRESH_ABSOLUTE_MS = 30 * DAY_MS;
 /** Where a session is used from; stored for the sessions list. */
 export type Device = { ip?: string; userAgent?: string };
 
-export type AccessClaims = { sub: string; iid: string | null; role: Role; permsV: number };
+export type AccessClaims = {
+  sub: string;
+  iid: string | null;
+  role: Role;
+  permsV: number;
+  /** Two-factor setup required: the user may only reach the 2FA setup routes. */
+  tfr?: boolean;
+};
 export type TokenConfig = {
   privateKey: string;
   publicKey: string;
@@ -26,6 +33,7 @@ const accessPayload = z.object({
   iid: z.string().min(1).nullable(),
   role: z.enum(ROLES),
   perms_v: z.number().int(),
+  tfr: z.boolean().default(false),
   jti: z.string().min(1),
 });
 
@@ -63,8 +71,8 @@ export function createTokenService(
   };
 
   return {
-    signAccess: ({ sub, iid, role, permsV }: AccessClaims) =>
-      jwt.sign({ iid, role, perms_v: permsV }, privateKey, {
+    signAccess: ({ sub, iid, role, permsV, tfr = false }: AccessClaims) =>
+      jwt.sign({ iid, role, perms_v: permsV, tfr }, privateKey, {
         algorithm: 'ES256',
         expiresIn: ACCESS_TTL_SECONDS,
         issuer,
@@ -83,8 +91,8 @@ export function createTokenService(
       }
       const parsed = accessPayload.safeParse(decoded);
       if (!parsed.success) throw unauthenticated();
-      const { sub, iid, role, perms_v, jti } = parsed.data;
-      return { sub, iid, role, permsV: perms_v, jti };
+      const { sub, iid, role, perms_v, tfr, jti } = parsed.data;
+      return { sub, iid, role, permsV: perms_v, tfr, jti };
     },
 
     /** Starts a new session (a new token family), e.g. at login. */

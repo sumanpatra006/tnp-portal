@@ -1,6 +1,8 @@
 import {
   acceptInviteSchema,
   confirmEmailSchema,
+  disableTwoFactorSchema,
+  enableTwoFactorSchema,
   inviteDetailsSchema,
   inviteTokenParams,
   forgotPasswordSchema,
@@ -10,6 +12,9 @@ import {
   resetPasswordSchema,
   sessionIdParams,
   sessionsResponseSchema,
+  twoFactorChallengeAnswerSchema,
+  twoFactorEnabledResponseSchema,
+  twoFactorSetupResponseSchema,
   userResponseSchema,
 } from '@tnp/shared';
 import { Router, type RequestHandler } from 'express';
@@ -158,17 +163,69 @@ registry.registerPath({
   },
 });
 
+registry.registerPath({
+  method: 'post',
+  path: '/auth/2fa/setup',
+  tags: ['auth'],
+  summary: 'Start two-factor setup: an otpauth URL and its QR code for an authenticator app',
+  security: signedIn,
+  responses: {
+    200: { description: 'Pending secret', ...json(twoFactorSetupResponseSchema) },
+    ...errors(401, 403, 409),
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/auth/2fa/enable',
+  tags: ['auth'],
+  summary: 'Confirm with a code from the app; returns 10 single-use recovery codes, shown once',
+  security: signedIn,
+  request: { body: json(enableTwoFactorSchema) },
+  responses: {
+    200: { description: 'Enabled', ...json(twoFactorEnabledResponseSchema) },
+    ...errors(400, 401, 403, 409, 429),
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/auth/2fa/challenge',
+  tags: ['auth'],
+  summary: 'Finish a sign-in that asked for the second factor (app code or recovery code)',
+  request: { body: json(twoFactorChallengeAnswerSchema) },
+  responses: {
+    200: { description: 'Signed in', ...json(userResponseSchema) },
+    ...errors(400, 401, 403, 429),
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/auth/2fa/disable',
+  tags: ['auth'],
+  summary: 'Turn two-factor sign-in off (password and a code required)',
+  security: signedIn,
+  request: { body: json(disableTwoFactorSchema) },
+  responses: {
+    200: { description: 'Disabled', ...json(userResponseSchema) },
+    ...errors(400, 401, 403, 409, 429),
+  },
+});
+
 export function authRoutes(
   c: AuthController,
   deps: {
     authenticate: RequestHandler;
+    /** Lets through users who still have to set up 2FA; only for the setup routes. */
+    authenticateForSetup: RequestHandler;
     authLimiter: RequestHandler;
+    twoFactorLimiter: RequestHandler;
+    challengeLimiter: RequestHandler;
     /** Per signed-in user, for requests that send email. */
     userLimiter: RequestHandler;
     isProduction: boolean;
   },
 ): Router {
-  const { authenticate, authLimiter, userLimiter } = deps;
+  const { authenticate, authenticateForSetup, authLimiter, userLimiter } = deps;
+  const { twoFactorLimiter, challengeLimiter } = deps;
   const router = Router();
   router.get('/csrf', issueCsrfToken(deps.isProduction));
   router.post('/login', authLimiter, validate({ body: loginSchema }), c.login);
@@ -189,6 +246,27 @@ export function authRoutes(
     authLimiter,
     validate({ body: registerStudentSchema }),
     c.registerStudent,
+  );
+  router.post('/2fa/setup', authenticateForSetup, c.twoFactorSetup);
+  router.post(
+    '/2fa/enable',
+    authenticateForSetup,
+    twoFactorLimiter,
+    validate({ body: enableTwoFactorSchema }),
+    c.twoFactorEnable,
+  );
+  router.post(
+    '/2fa/challenge',
+    challengeLimiter,
+    validate({ body: twoFactorChallengeAnswerSchema }),
+    c.twoFactorChallenge,
+  );
+  router.post(
+    '/2fa/disable',
+    authenticate,
+    twoFactorLimiter,
+    validate({ body: disableTwoFactorSchema }),
+    c.twoFactorDisable,
   );
   router.get('/invites/:token', validate({ params: inviteTokenParams }), c.inviteDetails);
   router.post(

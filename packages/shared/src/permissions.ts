@@ -69,6 +69,14 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> =
   RECRUITER: new Set<Permission>(['recruiter:drive']),
 };
 
+/** Roles that must turn on two-factor sign-in before they can use the app. */
+const TWO_FACTOR_ROLES: ReadonlySet<Role> = new Set([
+  'SUPER_ADMIN',
+  'COLLEGE_ADMIN',
+  'TNP_OFFICER',
+]);
+export const requiresTwoFactor = (role: Role) => TWO_FACTOR_ROLES.has(role);
+
 /** Sent in access tokens as `perms_v`. Bump it whenever ROLE_PERMISSIONS changes. */
 export const PERMISSIONS_VERSION = 1;
 
