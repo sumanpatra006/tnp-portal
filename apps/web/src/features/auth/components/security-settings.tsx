@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { disableTwoFactorSchema, enableTwoFactorSchema, type AuthUser } from '@tnp/shared';
 import { Button, ErrorState, Field, Input, Skeleton, Tag } from '@tnp/ui';
+import { BRAND_NAME } from '@/config/brand';
 import {
   DownloadIcon,
   LogOutIcon,
@@ -182,7 +183,7 @@ function TurnOn({
 
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const download = () => {
-    const blob = new Blob([`TnP Portal recovery codes\n\n${codes.join('\n')}\n`], {
+    const blob = new Blob([`${BRAND_NAME} recovery codes\n\n${codes.join('\n')}\n`], {
       type: 'text/plain',
     });
     const href = URL.createObjectURL(blob);

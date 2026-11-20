@@ -1,6 +1,7 @@
 import { STAGES, type Stage } from '@tnp/shared';
 import { StoleStatusColumn } from '@tnp/ui';
 import type { ReactNode } from 'react';
+import { BRAND_NAME } from '@/config/brand';
 
 // The procession, draft to placed, standing still.
 const PROCESSION: Stage[] = STAGES.filter((s) => s !== 'not_selected' && s !== 'withdrawn');
@@ -21,7 +22,7 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
         aria-hidden
         className="dark hidden flex-col justify-between border-r border-line bg-surface p-12 text-ink lg:flex"
       >
-        <p className="type-headline uppercase">TnP Portal</p>
+        <p className="type-headline uppercase">{BRAND_NAME}</p>
         <div className="flex items-end gap-5">
           {PROCESSION.map((stage) => (
             <StoleStatusColumn key={stage} stage={stage} label={stage} className="h-24 w-10" />
@@ -36,7 +37,7 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
       >
         <div className="flex w-full max-w-100 flex-col gap-8">
           <header className="flex flex-col gap-2">
-            <p className="type-label text-ink-muted uppercase lg:hidden">TnP Portal</p>
+            <p className="type-label text-ink-muted uppercase lg:hidden">{BRAND_NAME}</p>
             <h1 className="type-headline text-ink">{title}</h1>
             {description && <div className="type-body text-ink-muted">{description}</div>}
           </header>

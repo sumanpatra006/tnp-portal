@@ -2,6 +2,9 @@ import { themeScript } from '@tnp/ui/lib/shell';
 import type { Metadata } from 'next';
 import { Khand, Public_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { BRAND_DESCRIPTION, BRAND_NAME } from '@/config/brand';
+import { OPEN_GRAPH } from '@/features/marketing/metadata';
+import { env } from '@/lib/env';
 import './globals.css';
 import { Providers } from './providers';
 
@@ -19,8 +22,11 @@ const publicSans = Public_Sans({
 });
 
 export const metadata: Metadata = {
-  title: { default: 'TnP Portal', template: '%s · TnP Portal' },
-  description: 'Campus placements, run end to end.',
+  metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
+  title: { default: BRAND_NAME, template: `%s · ${BRAND_NAME}` },
+  description: BRAND_DESCRIPTION,
+  openGraph: OPEN_GRAPH,
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

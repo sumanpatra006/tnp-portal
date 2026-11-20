@@ -4,10 +4,13 @@ import { z } from 'zod';
 const parsed = z
   .object({
     NEXT_PUBLIC_API_URL: z.url(),
+    // The public origin, for canonical URLs, the sitemap and Open Graph links.
+    NEXT_PUBLIC_SITE_URL: z.url().default('http://localhost:3000'),
     NEXT_PUBLIC_SHOWCASE: z.enum(['true', 'false']).default('false'),
   })
   .safeParse({
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_SHOWCASE: process.env.NEXT_PUBLIC_SHOWCASE,
   });
 
