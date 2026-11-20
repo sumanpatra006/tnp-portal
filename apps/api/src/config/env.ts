@@ -1,11 +1,25 @@
 import { z } from 'zod';
 
+// PEM keys may be written on one line in .env with literal \n escapes.
+const pem = (label: string) =>
+  z
+    .string()
+    .transform((v) => v.replaceAll('\\n', '\n').trim())
+    .refine(
+      (v) => v.startsWith(`-----BEGIN ${label}-----`),
+      `must be a PEM ${label.toLowerCase()}`,
+    );
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   WEB_ORIGIN: z.url(),
+  JWT_PRIVATE_KEY: pem('PRIVATE KEY'),
+  JWT_PUBLIC_KEY: pem('PUBLIC KEY'),
+  JWT_ISSUER: z.string().min(1),
+  JWT_AUDIENCE: z.string().min(1),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

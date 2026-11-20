@@ -34,6 +34,7 @@ Defaults live in `.env.example`; copy it to `.env` to override ports or credenti
 pnpm install
 cp packages/db/.env.example packages/db/.env
 cp apps/api/.env.example apps/api/.env
+pnpm --filter @tnp/api keys:generate   # paste the two JWT_* lines into apps/api/.env
 docker compose up -d --wait
 pnpm db:migrate   # apply migrations
 pnpm db:seed      # demo data (idempotent)

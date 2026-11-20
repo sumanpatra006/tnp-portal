@@ -1,0 +1,127 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { ROLES, type Role } from '@tnp/shared';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { AppError } from '../../utils/AppError.js';
+import type { AuthRepository } from './auth.repository.js';
+
+export const ACCESS_TTL_SECONDS = 15 * 60;
+const DAY_MS = 86_400_000;
+export const REFRESH_SLIDING_MS = 7 * DAY_MS;
+export const REFRESH_ABSOLUTE_MS = 30 * DAY_MS;
+
+export type AccessClaims = { sub: string; iid: string | null; role: Role; permsV: number };
+export type TokenConfig = {
+  privateKey: string;
+  publicKey: string;
+  issuer: string;
+  audience: string;
+};
+
+const accessPayload = z.object({
+  sub: z.string().min(1),
+  iid: z.string().min(1).nullable(),
+  role: z.enum(ROLES),
+  perms_v: z.number().int(),
+  jti: z.string().min(1),
+});
+
+const unauthenticated = () => new AppError('UNAUTHENTICATED', 401, 'Your session has ended.');
+
+/** Refresh tokens are stored only as their SHA-256 hash. */
+export const hashToken = (raw: string) => createHash('sha256').update(raw).digest('hex');
+
+export function createTokenService(
+  config: TokenConfig,
+  repo: AuthRepository,
+  now: () => Date = () => new Date(),
+) {
+  const { privateKey, publicKey, issuer, audience } = config;
+
+  // 7 days from now, but never past 30 days from the start of the session (the family).
+  // createdAt comes from the same clock as expiresAt, so the 30-day cap never drifts with the DB clock.
+  const nextRefresh = (userId: string, familyId: string, familyStartedAt: Date) => {
+    const token = randomBytes(32).toString('base64url');
+    const createdAt = now();
+    const expiresAt = new Date(
+      Math.min(
+        createdAt.getTime() + REFRESH_SLIDING_MS,
+        familyStartedAt.getTime() + REFRESH_ABSOLUTE_MS,
+      ),
+    );
+    const row = { userId, familyId, tokenHash: hashToken(token), expiresAt, createdAt };
+    return { token, expiresAt, row };
+  };
+
+  return {
+    signAccess: ({ sub, iid, role, permsV }: AccessClaims) =>
+      jwt.sign({ iid, role, perms_v: permsV }, privateKey, {
+        algorithm: 'ES256',
+        expiresIn: ACCESS_TTL_SECONDS,
+        issuer,
+        audience,
+        subject: sub,
+        jwtid: randomUUID(),
+      }),
+
+    /** Accepts only ES256 tokens from our issuer for our audience that have not expired. */
+    verifyAccess(token: string): AccessClaims & { jti: string } {
+      let decoded: unknown;
+      try {
+        decoded = jwt.verify(token, publicKey, { algorithms: ['ES256'], issuer, audience });
+      } catch {
+        throw unauthenticated();
+      }
+      const parsed = accessPayload.safeParse(decoded);
+      if (!parsed.success) throw unauthenticated();
+      const { sub, iid, role, perms_v, jti } = parsed.data;
+      return { sub, iid, role, permsV: perms_v, jti };
+    },
+
+    /** Starts a new session (a new token family), e.g. at login. */
+    async issueRefresh(userId: string) {
+      const { token, expiresAt, row } = nextRefresh(userId, randomUUID(), now());
+      await repo.createRefreshToken(row);
+      return { token, expiresAt };
+    },
+
+    /**
+     * Swaps a refresh token for a new one in the same family. Presenting a token that was already
+     * rotated means it was copied: the whole family is revoked and the reuse is audited.
+     */
+    async rotate(raw: string, context: { ip?: string } = {}) {
+      const current = await repo.findRefreshToken(hashToken(raw));
+      if (!current) throw unauthenticated();
+
+      const revokeFamily = async () => {
+        await repo.revokeFamilyForReuse(current.familyId, now(), {
+          actorId: current.userId,
+          institutionId: current.user.institutionId,
+          ip: context.ip,
+        });
+        return unauthenticated();
+      };
+
+      if (current.revokedAt) throw await revokeFamily();
+      if (current.expiresAt <= now()) throw unauthenticated();
+
+      const next = nextRefresh(current.userId, current.familyId, current.familyStartedAt);
+      // Lost a race with another rotation of the same token: that is reuse too.
+      if (!(await repo.replaceRefreshToken(current.id, next.row, now())))
+        throw await revokeFamily();
+      return { userId: current.userId, token: next.token, expiresAt: next.expiresAt };
+    },
+
+    /** Ends one session (logout). Unknown or already revoked tokens are ignored. */
+    revoke: async (raw: string) => {
+      await repo.revokeByHash(hashToken(raw), now());
+    },
+
+    /** Ends every session of the user (log out everywhere, password reset). */
+    revokeAll: async (userId: string) => {
+      await repo.revokeAllForUser(userId, now());
+    },
+  };
+}
+
+export type TokenService = ReturnType<typeof createTokenService>;
