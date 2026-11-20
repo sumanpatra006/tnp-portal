@@ -25,7 +25,7 @@ import {
   Textarea,
   ThemeToggle,
 } from '@tnp/ui';
-import { SendIcon, Trash2Icon } from 'lucide-react';
+import { CheckIcon, SendIcon, Trash2Icon } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -287,8 +287,10 @@ export default function DesignSystemPage() {
                   Send offer
                 </Button>
               </StateCell>
-              <StateCell label="loading, no icon">
-                <Button loading>Submit profile</Button>
+              <StateCell label="primary, loading">
+                <Button icon={CheckIcon} loading>
+                  Submit profile
+                </Button>
               </StateCell>
               <StateCell label="small">
                 <Button size="sm" variant="ghost" icon={Trash2Icon}>

@@ -35,12 +35,11 @@ const buttonVariants = cva(
 );
 
 type ButtonProps = ComponentProps<'button'> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-    /** Leading icon; the loading spinner takes its place. */
-    icon?: LucideIcon;
-    loading?: boolean;
-  };
+  VariantProps<typeof buttonVariants> & { asChild?: boolean } & (
+    | { icon?: LucideIcon; loading?: never }
+    /** A button that can load needs an icon: the spinner takes its place, so the label stays and the width never changes. */
+    | { icon: LucideIcon; loading: boolean }
+  );
 
 function Button({
   className,
@@ -77,15 +76,7 @@ function Button({
       ) : (
         <>
           {Icon && (loading ? spinner : <Icon aria-hidden />)}
-          {/* Without an icon, the label stays in place (and in the accessible name) under the spinner. */}
-          {loading && !Icon ? (
-            <>
-              <span className="opacity-0">{children}</span>
-              <span className="absolute inset-0 flex items-center justify-center">{spinner}</span>
-            </>
-          ) : (
-            children
-          )}
+          {children}
         </>
       )}
     </Comp>
