@@ -58,7 +58,7 @@ export const acceptInviteSchema = z.object({
   // The staff policy is applied by the API, which knows the invited account.
   password: z
     .string()
-    .min(1)
+    .min(1, 'Enter your password.')
     .max(PASSWORD_MAX_LENGTH * 2),
 });
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;

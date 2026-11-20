@@ -12,7 +12,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     services:
       postgres:
@@ -58,3 +58,33 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+      # End-to-end: the built API and web app against the seeded test database.
+      - name: Seed demo data
+        run: pnpm db:seed
+
+      - name: Generate throwaway keys
+        # Keep only NAME=value lines and drop the quotes around the PEM values.
+        run: >-
+          pnpm --silent --filter @tnp/api keys:generate
+          | grep -E '^[A-Z_]+='
+          | sed -E 's/^([A-Z_]+)="(.*)"$/\1=\2/'
+          >> "$GITHUB_ENV"
+
+      - name: Install Playwright browser
+        run: pnpm --filter @tnp/web exec playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: pnpm test:e2e
+        env:
+          WEB_ORIGIN: http://localhost:3000
+          JWT_ISSUER: tnp-api
+          JWT_AUDIENCE: tnp-web
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

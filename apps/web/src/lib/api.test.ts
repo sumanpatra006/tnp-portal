@@ -1,46 +1,85 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Api from './api';
 
 vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test/api/v1');
-const { api, ApiError } = await import('./api');
 
-const respond = (status: number, body?: unknown) =>
-  vi
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(new Response(body === undefined ? null : JSON.stringify(body), { status }));
+const json = (status: number, body?: unknown) =>
+  new Response(body === undefined ? null : JSON.stringify(body), { status });
 
+/** A fetch mock that answers GET /auth/csrf with a numbered token and everything else via `handler`. */
+function mockFetch(handler: (url: string, init: RequestInit) => Response) {
+  let issued = 0;
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((input, init = {}) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (url.endsWith('/auth/csrf'))
+      return Promise.resolve(json(200, { csrfToken: `t${++issued}` }));
+    return Promise.resolve(handler(url, init));
+  });
+}
+
+const headerOf = (init: RequestInit | undefined, name: string) =>
+  new Headers(init?.headers).get(name);
+
+// The CSRF token lives in module state, so each test gets a fresh module.
+let mod: typeof Api;
+beforeEach(async () => {
+  vi.resetModules();
+  mod = await import('./api');
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe('api()', () => {
-  it('returns parsed JSON and sends credentials', async () => {
-    const fetchMock = respond(200, { ok: true });
-    await expect(api<{ ok: boolean }>('/things')).resolves.toEqual({ ok: true });
+  it('returns parsed JSON and sends credentials, without a CSRF round trip for reads', async () => {
+    const fetchMock = mockFetch(() => json(200, { ok: true }));
+    await expect(mod.api<{ ok: boolean }>('/things')).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
       'http://api.test/api/v1/things',
       expect.objectContaining({ credentials: 'include' }),
     );
   });
 
-  it('sets a JSON content type when sending a body', async () => {
-    const fetchMock = respond(201, { id: '1' });
-    await api('/things', { method: 'POST', body: JSON.stringify({ a: 1 }) });
-    const init = fetchMock.mock.calls[0]?.[1];
-    expect(new Headers(init?.headers).get('content-type')).toBe('application/json');
+  it('sends JSON with the CSRF header on mutations, fetching the token once', async () => {
+    const fetchMock = mockFetch(() => json(201, { id: '1' }));
+    await mod.send('/things', 'POST', { a: 1 });
+    await mod.send('/things', 'POST', { a: 2 });
+    const calls = fetchMock.mock.calls.filter(
+      ([u]) => !(u instanceof Request ? u.url : u.toString()).endsWith('/auth/csrf'),
+    );
+    expect(fetchMock.mock.calls.length - calls.length).toBe(1);
+    for (const [, init] of calls) {
+      expect(headerOf(init, 'content-type')).toBe('application/json');
+      expect(headerOf(init, 'x-csrf-token')).toBe('t1');
+    }
+  });
+
+  it('refreshes a rejected CSRF token and retries once', async () => {
+    const fetchMock = mockFetch((_url, init) =>
+      headerOf(init, 'x-csrf-token') === 't1'
+        ? json(403, { error: { code: 'CSRF_TOKEN_INVALID', message: 'no' } })
+        : json(200, { ok: true }),
+    );
+    await expect(mod.send('/things', 'POST', {})).resolves.toEqual({ ok: true });
+    const last = fetchMock.mock.calls.at(-1)?.[1];
+    expect(headerOf(last, 'x-csrf-token')).toBe('t2');
   });
 
   it('turns the error envelope into an ApiError', async () => {
-    respond(409, { error: { code: 'CONFLICT', message: 'Already exists', details: { f: 1 } } });
-    const err: unknown = await api('/things').catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(ApiError);
+    mockFetch(() =>
+      json(409, { error: { code: 'CONFLICT', message: 'Already exists', details: { f: 1 } } }),
+    );
+    const err: unknown = await mod.api('/things').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(mod.ApiError);
     expect(err).toMatchObject({ status: 409, code: 'CONFLICT', message: 'Already exists' });
   });
 
   it('handles non-JSON failures', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>', { status: 502 }));
-    await expect(api('/things')).rejects.toMatchObject({ status: 502, code: 'UNKNOWN_ERROR' });
+    mockFetch(() => new Response('<html>', { status: 502 }));
+    await expect(mod.api('/things')).rejects.toMatchObject({ status: 502, code: 'UNKNOWN_ERROR' });
   });
 
   it('returns undefined for 204', async () => {
-    respond(204);
-    await expect(api('/things')).resolves.toBeUndefined();
+    mockFetch(() => json(204));
+    await expect(mod.send('/things', 'DELETE')).resolves.toBeUndefined();
   });
 });

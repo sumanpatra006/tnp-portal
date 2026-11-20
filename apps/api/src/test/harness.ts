@@ -71,7 +71,9 @@ export function createTestApp() {
 }
 
 /** The token from the link in a mail body. */
-export const tokenIn = (mail: Mail | undefined) => /[?&]token=([\w-]+)/.exec(mail?.text ?? '')?.[1];
+/** The token from the link in a mail body (`?token=…` or an `/invite/…` path). */
+export const tokenIn = (mail: Mail | undefined) =>
+  /(?:[?&]token=|\/invite\/)([\w-]+)/.exec(mail?.text ?? '')?.[1];
 
 export const errorCode = (res: request.Response) =>
   (res.body as { error?: { code: string } }).error?.code;

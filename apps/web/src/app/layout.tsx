@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Khand, Public_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import './globals.css';
+import { Providers } from './providers';
 
 const khand = Khand({
   weight: ['600', '700'],
@@ -18,7 +19,7 @@ const publicSans = Public_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'TnP Portal',
+  title: { default: 'TnP Portal', template: '%s · TnP Portal' },
   description: 'Campus placements, run end to end.',
 };
 
@@ -29,7 +30,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

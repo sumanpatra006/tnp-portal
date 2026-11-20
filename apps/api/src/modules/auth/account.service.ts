@@ -179,7 +179,7 @@ export function createAccountService({
 
 You have been invited to the ${institutionName} placement portal. Open this link to set your password:
 
-${link('/accept-invite', token)}
+${new URL(`/invite/${token}`, webOrigin).href}
 
 The link expires in 7 days.`,
         }),

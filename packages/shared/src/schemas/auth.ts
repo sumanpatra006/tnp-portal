@@ -7,8 +7,11 @@ export const institutionSlugSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .max(63)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  .max(63, 'A college code is at most 63 characters.')
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    'Enter the college code your T&P cell gave you: letters, digits and hyphens.',
+  );
 
 export const loginSchema = z.object({
   email: emailSchema,
@@ -16,7 +19,7 @@ export const loginSchema = z.object({
   // 128 code points take at most 256 UTF-16 units.
   password: z
     .string()
-    .min(1)
+    .min(1, 'Enter your password.')
     .max(PASSWORD_MAX_LENGTH * 2),
   /** Omitted only by the platform admin, who belongs to no institution. */
   institution: institutionSlugSchema.optional(),
@@ -29,6 +32,7 @@ export const authUserSchema = z.object({
   email: z.string(),
   role: z.enum(ROLES),
   institutionId: z.string().nullable(),
+  twoFactorEnabled: z.boolean(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
 
@@ -70,7 +74,7 @@ export const resetPasswordSchema = z.object({
   // The full policy needs the account (staff length, email), so the API checks it after lookup.
   password: z
     .string()
-    .min(1)
+    .min(1, 'Enter your password.')
     .max(PASSWORD_MAX_LENGTH * 2),
 });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
@@ -78,12 +82,16 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 /** Student sign-up: must match the college's allow-list, and the student must consent. */
 export const registerStudentSchema = z.object({
   institution: institutionSlugSchema,
-  regNo: z.string().trim().min(1).max(50),
+  regNo: z
+    .string()
+    .trim()
+    .min(1, 'Enter your registration number.')
+    .max(50, 'A registration number is at most 50 characters.'),
   email: emailSchema,
   // The student policy is applied by the API together with the email check.
   password: z
     .string()
-    .min(1)
+    .min(1, 'Enter your password.')
     .max(PASSWORD_MAX_LENGTH * 2),
   /** Agreement to the data-processing notice (DPDP Act 2023); must be explicitly true. */
   consent: z.literal(true),
@@ -125,7 +133,7 @@ export type TwoFactorChallengeAnswer = z.infer<typeof twoFactorChallengeAnswerSc
 export const disableTwoFactorSchema = z.object({
   password: z
     .string()
-    .min(1)
+    .min(1, 'Enter your password.')
     .max(PASSWORD_MAX_LENGTH * 2),
   code: twoFactorCodeSchema,
 });

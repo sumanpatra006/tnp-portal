@@ -11,6 +11,14 @@
     },
     "incremental": true
   },
-  "include": ["next-env.d.ts", "next.config.ts", "src", ".next/types/**/*.ts"],
+  "include": [
+    "next-env.d.ts",
+    "next.config.ts",
+    "playwright.config.ts",
+    "vitest.config.ts",
+    "src",
+    "e2e",
+    ".next/types/**/*.ts"
+  ],
   "exclude": ["node_modules"]
 }

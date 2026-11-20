@@ -47,15 +47,16 @@ The seed creates `demo-college` and `second-college`, each with one user per rol
 
 ## Commands
 
-| Command           | What it does                         |
-| ----------------- | ------------------------------------ |
-| `pnpm dev`        | Run every app in development mode    |
-| `pnpm build`      | Build every workspace                |
-| `pnpm lint`       | Lint every workspace                 |
-| `pnpm typecheck`  | Type-check every workspace           |
-| `pnpm test`       | Run every test suite                 |
-| `pnpm db:migrate` | Create/apply Prisma migrations (dev) |
-| `pnpm db:seed`    | Seed demo data                       |
+| Command           | What it does                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| `pnpm dev`        | Run every app in development mode                                                                     |
+| `pnpm build`      | Build every workspace                                                                                 |
+| `pnpm lint`       | Lint every workspace                                                                                  |
+| `pnpm typecheck`  | Type-check every workspace                                                                            |
+| `pnpm test`       | Run every test suite                                                                                  |
+| `pnpm test:e2e`   | Playwright end-to-end tests (needs `pnpm dev` and a seeded database; uses the installed Edge locally) |
+| `pnpm db:migrate` | Create/apply Prisma migrations (dev)                                                                  |
+| `pnpm db:seed`    | Seed demo data                                                                                        |
 
 ## Repository layout
 

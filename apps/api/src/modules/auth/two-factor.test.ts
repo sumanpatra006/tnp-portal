@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
 import { generate } from 'otplib';
 import { describe, expect, it } from 'vitest';
@@ -167,7 +168,7 @@ describe('two-factor sign-in', () => {
 
   it('rejects an unknown or expired challenge', async () => {
     const res = await new Browser(app).send('post', '/api/v1/auth/2fa/challenge', {
-      challengeId: 'not-a-real-challenge',
+      challengeId: `unknown-${randomUUID()}`,
       code: '123456',
     });
     expect(errorCode(res)).toBe('UNAUTHENTICATED');

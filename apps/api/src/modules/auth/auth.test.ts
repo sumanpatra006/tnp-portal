@@ -23,6 +23,7 @@ describe('auth endpoints', () => {
         email: user.email,
         role: 'TNP_STAFF',
         institutionId: collegeA.id,
+        twoFactorEnabled: false,
       },
     });
     expect(browser.cookies.has('access_token')).toBe(true);

@@ -17,4 +17,8 @@ export interface Paginated<T> {
 }
 
 /** Trimmed and lowercased before validation, so stored emails compare reliably. */
-export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email('Enter an email address, like name@college.edu.'));

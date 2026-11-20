@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "db:migrate": "pnpm --filter @tnp/db db:migrate",
     "db:seed": "pnpm --filter @tnp/db db:seed",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:e2e": "pnpm --filter @tnp/web test:e2e"
   },
   "devDependencies": {
     "@commitlint/cli": "^20",

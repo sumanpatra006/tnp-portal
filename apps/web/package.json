@@ -9,9 +9,11 @@
     "start": "next start --port 3000",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@tnp/config": "workspace:*",
     "@types/node": "^22",
@@ -22,12 +24,15 @@
     "vitest": "^3"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.7",
+    "@tanstack/react-query": "^5.108.1",
     "@tnp/shared": "workspace:^",
     "@tnp/ui": "workspace:^",
     "lucide-react": "^1.76.0",
     "next": "^15",
     "react": "^19",
     "react-dom": "^19",
+    "react-hook-form": "^7.92.0",
     "zod": "^4"
   }
 }

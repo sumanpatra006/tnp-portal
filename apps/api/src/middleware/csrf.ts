@@ -21,7 +21,11 @@ export const csrfProtection: RequestHandler = (req, _res, next) => {
   const cookie = (req.cookies as Record<string, unknown>)[CSRF_COOKIE];
   const header = req.get(CSRF_HEADER);
   if (typeof cookie !== 'string' || !cookie || !header || !same(cookie, header)) {
-    throw new AppError('FORBIDDEN', 403, 'The request could not be verified. Reload the page.');
+    throw new AppError(
+      'CSRF_TOKEN_INVALID',
+      403,
+      'The request could not be verified. Reload the page.',
+    );
   }
   next();
 };

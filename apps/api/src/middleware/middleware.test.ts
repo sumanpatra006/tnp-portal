@@ -218,7 +218,7 @@ describe('csrf', () => {
     for (const method of ['post', 'put', 'patch', 'delete'] as const) {
       const res = await request(a)[method]('/api/v1/thing').set(headers);
       expect(res.status).toBe(403);
-      expect(code(res)).toBe('FORBIDDEN');
+      expect(code(res)).toBe('CSRF_TOKEN_INVALID');
     }
   });
 });
