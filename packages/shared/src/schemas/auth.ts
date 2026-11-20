@@ -55,3 +55,22 @@ export const sessionsResponseSchema = z.object({ data: z.array(sessionSchema) })
 
 /** A session is a refresh-token family; its id survives rotation. */
 export const sessionIdParams = z.object({ id: z.uuid() });
+
+/** Forgot password: the same identity as login, without the password. */
+export const forgotPasswordSchema = loginSchema.omit({ password: true });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** The raw token from an emailed link: 32 random bytes, base64url. */
+const emailedToken = z.string().regex(/^[\w-]{43}$/);
+
+export const confirmEmailSchema = z.object({ token: emailedToken });
+
+export const resetPasswordSchema = z.object({
+  token: emailedToken,
+  // The full policy needs the account (staff length, email), so the API checks it after lookup.
+  password: z
+    .string()
+    .min(1)
+    .max(PASSWORD_MAX_LENGTH * 2),
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

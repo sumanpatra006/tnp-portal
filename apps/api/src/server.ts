@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { createConnections } from './config/connections.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
+import { createMailer } from './config/mailer.js';
 import { apiRoutes } from './routes.js';
 
 const env = loadEnv();
@@ -18,6 +19,9 @@ const app = createApp({
   api: apiRoutes({
     isProduction,
     sendCommand: connections.sendCommand,
+    mailer: createMailer(env.SMTP_URL, env.MAIL_FROM, logger),
+    webOrigin: env.WEB_ORIGIN,
+    logger,
     jwt: {
       privateKey: env.JWT_PRIVATE_KEY,
       publicKey: env.JWT_PUBLIC_KEY,

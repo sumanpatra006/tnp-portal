@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
+import type { Logger } from 'pino';
+import type { Mailer } from '../../config/mailer.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { createRateLimiters, type SendCommand } from '../../middleware/rateLimit.js';
+import { createAccountService } from './account.service.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthRepository } from './auth.repository.js';
 import { authRoutes } from './auth.routes.js';
@@ -15,10 +18,18 @@ export function createAuthModule(deps: {
   isProduction: boolean;
   jwt: TokenConfig;
   sendCommand: SendCommand;
+  mailer: Mailer;
+  webOrigin: string;
+  logger: Logger;
 }) {
   const repo = createAuthRepository(unscopedPrisma);
   const tokens = createTokenService(deps.jwt, repo);
-  const { authLimiter } = createRateLimiters(deps.sendCommand);
+  const { authLimiter, rateLimit } = createRateLimiters(deps.sendCommand);
+  const userLimiter = rateLimit('email-request', {
+    windowMs: 15 * 60_000,
+    max: 5,
+    key: (req) => req.user?.id ?? '',
+  });
 
   // Short-lived, single-user challenge ids in Redis, stored hashed like every other token.
   const twoFactorChallenges = {
@@ -41,11 +52,21 @@ export function createAuthModule(deps: {
     passwords: passwordService,
     twoFactorChallenges,
   });
+  const account = createAccountService({
+    repo,
+    passwords: passwordService,
+    mailer: deps.mailer,
+    webOrigin: deps.webOrigin,
+    background: (task) => {
+      task().catch((err: unknown) => deps.logger.error({ err }, 'background task failed'));
+    },
+  });
   const requireUser = authenticate(tokens);
   return {
-    router: authRoutes(createAuthController(service, deps.isProduction), {
+    router: authRoutes(createAuthController(service, account, deps.isProduction), {
       authenticate: requireUser,
       authLimiter,
+      userLimiter,
       isProduction: deps.isProduction,
     }),
     /** For other modules' routes. */

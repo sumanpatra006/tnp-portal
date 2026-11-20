@@ -5,7 +5,9 @@ import {
   passwordLength,
   passwordSchema,
   STAFF_PASSWORD_MIN_LENGTH,
+  usesStaffPasswordPolicy,
 } from './password.js';
+import { ROLES } from '../permissions.js';
 
 const ok = (schema: ReturnType<typeof passwordSchema>, value: string) =>
   schema.safeParse(value).success;
@@ -54,5 +56,11 @@ describe('passwordSchema', () => {
   it('reports every failed rule', () => {
     const result = passwordSchema({ email: 'abc@x.in', isCommon: () => true }).safeParse('abc');
     expect(result.error?.issues).toHaveLength(3);
+  });
+});
+
+describe('usesStaffPasswordPolicy', () => {
+  it.each(ROLES)('%s', (role) => {
+    expect(usesStaffPasswordPolicy(role)).toBe(role !== 'STUDENT');
   });
 });

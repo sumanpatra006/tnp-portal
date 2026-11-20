@@ -1,127 +1,13 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
-import { createTestTenant, dropTenants } from '@tnp/db/testing';
 import argon2 from 'argon2';
-import type { Express } from 'express';
-import { Redis } from 'ioredis';
-import { pino } from 'pino';
-import type { RedisReply } from 'rate-limit-redis';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../../app.js';
-import { apiRoutes } from '../../routes.js';
+import { describe, expect, it } from 'vitest';
+import { Browser, createTestApp, errorCode, PASSWORD, useColleges } from '../../test/harness.js';
 import { passwordService } from './password.service.js';
 
-const PASSWORD = 'correct horse battery staple';
-const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379');
-const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-
-const app = createApp({
-  logger: pino({ level: 'silent' }),
-  webOrigin: 'http://localhost:3000',
-  isProduction: false,
-  healthChecks: { postgres: () => Promise.resolve(), redis: () => Promise.resolve() },
-  api: apiRoutes({
-    isProduction: false,
-    sendCommand: (command, ...args) => redis.call(command, ...args) as Promise<RedisReply>,
-    jwt: {
-      privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-      publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(),
-      issuer: 'tnp-api',
-      audience: 'tnp-web',
-    },
-  }),
-});
-
-/** A browser stand-in: keeps cookies (Secure ones too) and sends the CSRF header. */
-class Browser {
-  cookies = new Map<string, string>();
-  constructor(
-    private readonly target: Express,
-    private readonly ip = `198.51.100.${Math.floor(Math.random() * 250) + 1}`,
-  ) {}
-
-  private keep(res: request.Response) {
-    for (const line of ([] as string[]).concat(res.headers['set-cookie'] ?? [])) {
-      const [pair = ''] = line.split(';');
-      const [name = '', ...rest] = pair.split('=');
-      const value = rest.join('=');
-      if (!value || line.includes('Expires=Thu, 01 Jan 1970')) this.cookies.delete(name);
-      else this.cookies.set(name, value);
-    }
-  }
-
-  async send(method: 'get' | 'post' | 'delete', path: string, body?: object) {
-    if (method !== 'get' && !this.cookies.has('csrf_token'))
-      await this.send('get', '/api/v1/auth/csrf');
-    const agent = request(this.target);
-    const req = agent[method](path)
-      .set('X-Forwarded-For', this.ip)
-      .set('User-Agent', 'Vitest Browser')
-      .set('Cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '))
-      .set('X-CSRF-Token', this.cookies.get('csrf_token') ?? '');
-    const res = await (body ? req.send(body) : req);
-    this.keep(res);
-    return res;
-  }
-
-  login(email: string, institution?: string, password = PASSWORD) {
-    return this.send('post', '/api/v1/auth/login', { email, password, institution });
-  }
-}
-
-const errorCode = (res: request.Response) => (res.body as { error?: { code: string } }).error?.code;
-
-const collegeA = { id: '', slug: '' };
-const collegeB = { id: '', slug: '' };
-const platformUsers: string[] = [];
-const started = new Date();
-
-async function makeUser(
-  institutionId: string | null,
-  data: Partial<{
-    status: 'ACTIVE' | 'SUSPENDED' | 'INVITED';
-    passwordHash: string | null;
-    email: string;
-    totpEnabledAt: Date;
-  }> = {},
-) {
-  const user = await unscopedPrisma.user.create({
-    data: {
-      institutionId,
-      email: `${randomUUID()}@example.test`,
-      name: 'Sample User',
-      role: institutionId ? 'TNP_OFFICER' : 'SUPER_ADMIN',
-      status: 'ACTIVE',
-      passwordHash: await passwordService.hash(PASSWORD),
-      ...data,
-    },
-  });
-  if (!institutionId) platformUsers.push(user.id);
-  return user;
-}
-
-beforeAll(async () => {
-  for (const college of [collegeA, collegeB]) {
-    college.id = await createTestTenant();
-    college.slug = (
-      await unscopedPrisma.institution.findUniqueOrThrow({ where: { id: college.id } })
-    ).slug;
-  }
-});
-
-afterAll(async () => {
-  await dropTenants([collegeA.id, collegeB.id]);
-  await unscopedPrisma.auditLog.deleteMany({
-    where: {
-      institutionId: null,
-      createdAt: { gte: started },
-      OR: [{ actorId: { in: platformUsers } }, { actorId: null }],
-    },
-  });
-  await unscopedPrisma.user.deleteMany({ where: { id: { in: platformUsers } } });
-  await redis.quit();
-});
+const { app } = createTestApp();
+const { collegeA, collegeB, makeUser } = useColleges();
 
 describe('auth endpoints', () => {
   it('login → me → refresh → logout', async () => {

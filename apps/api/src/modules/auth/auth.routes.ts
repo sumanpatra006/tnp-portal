@@ -1,6 +1,9 @@
 import {
+  confirmEmailSchema,
+  forgotPasswordSchema,
   loginResponseSchema,
   loginSchema,
+  resetPasswordSchema,
   sessionIdParams,
   sessionsResponseSchema,
   userResponseSchema,
@@ -85,11 +88,50 @@ registry.registerPath({
   responses: { 204: noContent, ...errors(400, 401, 403, 404) },
 });
 
+registry.registerPath({
+  method: 'post',
+  path: '/auth/verify-email/request',
+  tags: ['auth'],
+  summary: 'Email the signed-in user a 24-hour verification link',
+  security: signedIn,
+  responses: { 202: { description: 'Sent, unless already verified' }, ...errors(401, 403, 429) },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/auth/verify-email/confirm',
+  tags: ['auth'],
+  summary: 'Confirm an email address with the token from the link',
+  request: { body: json(confirmEmailSchema) },
+  responses: { 204: noContent, ...errors(400, 403) },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/auth/password/forgot',
+  tags: ['auth'],
+  summary: 'Email a 30-minute reset link if the account exists (always 202)',
+  request: { body: json(forgotPasswordSchema) },
+  responses: { 202: { description: 'Accepted' }, ...errors(400, 403, 429) },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/auth/password/reset',
+  tags: ['auth'],
+  summary: 'Set a new password with the token from the link; ends every session',
+  request: { body: json(resetPasswordSchema) },
+  responses: { 204: noContent, ...errors(400, 403) },
+});
+
 export function authRoutes(
   c: AuthController,
-  deps: { authenticate: RequestHandler; authLimiter: RequestHandler; isProduction: boolean },
+  deps: {
+    authenticate: RequestHandler;
+    authLimiter: RequestHandler;
+    /** Per signed-in user, for requests that send email. */
+    userLimiter: RequestHandler;
+    isProduction: boolean;
+  },
 ): Router {
-  const { authenticate, authLimiter } = deps;
+  const { authenticate, authLimiter, userLimiter } = deps;
   const router = Router();
   router.get('/csrf', issueCsrfToken(deps.isProduction));
   router.post('/login', authLimiter, validate({ body: loginSchema }), c.login);
@@ -97,6 +139,15 @@ export function authRoutes(
   router.post('/logout', c.logout);
   router.post('/logout-all', authenticate, c.logoutAll);
   router.get('/me', authenticate, c.me);
+  router.post('/verify-email/request', authenticate, userLimiter, c.requestEmailVerification);
+  router.post('/verify-email/confirm', validate({ body: confirmEmailSchema }), c.confirmEmail);
+  router.post(
+    '/password/forgot',
+    authLimiter,
+    validate({ body: forgotPasswordSchema }),
+    c.forgotPassword,
+  );
+  router.post('/password/reset', validate({ body: resetPasswordSchema }), c.resetPassword);
   router.get('/sessions', authenticate, c.sessions);
   router.delete(
     '/sessions/:id',

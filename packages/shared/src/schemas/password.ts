@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Role } from '../permissions.js';
 
 export const PASSWORD_MIN_LENGTH = 8;
 export const STAFF_PASSWORD_MIN_LENGTH = 12;
@@ -15,6 +16,9 @@ export type PasswordPolicy = {
   /** Common-password check. The API supplies it; the list is too large to ship to the browser. */
   isCommon?: (password: string) => boolean;
 };
+
+/** Every account other than a student's is a staff account and needs the longer password. */
+export const usesStaffPasswordPolicy = (role: Role) => role !== 'STUDENT';
 
 /** Length is counted in Unicode code points after NFKC normalisation, as NIST 800-63B asks. */
 export const passwordLength = (password: string) => [...password.normalize('NFKC')].length;

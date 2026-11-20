@@ -1,6 +1,7 @@
-import type { LoginInput } from '@tnp/shared';
+import type { ForgotPasswordInput, LoginInput, ResetPasswordInput } from '@tnp/shared';
 import type { Request, RequestHandler, Response } from 'express';
 import { AppError } from '../../utils/AppError.js';
+import type { AccountService } from './account.service.js';
 import type { AuthService } from './auth.service.js';
 import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from './cookies.js';
 import type { Device } from './token.service.js';
@@ -20,7 +21,11 @@ const actor = (req: Request) => {
   return req.user;
 };
 
-export function createAuthController(service: AuthService, isProduction: boolean) {
+export function createAuthController(
+  service: AuthService,
+  account: AccountService,
+  isProduction: boolean,
+) {
   const signedIn = (res: Response, session: Awaited<ReturnType<AuthService['refresh']>>) => {
     setAuthCookies(res, session, isProduction);
     res.json({ user: session.user });
@@ -57,6 +62,27 @@ export function createAuthController(service: AuthService, isProduction: boolean
 
     sessions: (async (req, res) => {
       res.json({ data: await service.sessions(actor(req), refreshCookie(req)) });
+    }) satisfies RequestHandler,
+
+    requestEmailVerification: (async (req, res) => {
+      await account.requestEmailVerification(actor(req));
+      res.status(202).end();
+    }) satisfies RequestHandler,
+
+    confirmEmail: (async (req, res) => {
+      await account.confirmEmail((req.body as { token: string }).token);
+      res.status(204).end();
+    }) satisfies RequestHandler,
+
+    forgotPassword: (async (req, res) => {
+      await account.forgotPassword(req.body as ForgotPasswordInput);
+      res.status(202).end();
+    }) satisfies RequestHandler,
+
+    resetPassword: (async (req, res) => {
+      await account.resetPassword(req.body as ResetPasswordInput, req.ip);
+      clearAuthCookies(res, isProduction);
+      res.status(204).end();
     }) satisfies RequestHandler,
 
     revokeSession: (async (req, res) => {

@@ -52,13 +52,7 @@ export function createAuthService({
   return {
     /** No institution means the platform admin, who belongs to none. */
     async login({ email, password, institution }: LoginInput, device: Device) {
-      let institutionId: string | null | undefined = null;
-      if (institution) {
-        const found = await repo.findInstitutionBySlug(institution);
-        institutionId = found?.isActive ? found.id : undefined;
-      }
-      const user =
-        institutionId === undefined ? null : await repo.findUser(institutionId, { email });
+      const { institutionId, user } = await repo.findUserForSignIn(institution, email);
       const valid = await passwords.verify(user?.passwordHash ?? (await dummyHash), password);
 
       if (!user?.passwordHash || !valid || user.status === 'SUSPENDED') {

@@ -1,4 +1,4 @@
-import { forTenant, type Prisma, type PrismaClient } from '@tnp/db';
+import { forTenant, type Prisma, type PrismaClient, type VerificationTokenType } from '@tnp/db';
 
 type NewRefreshToken = {
   userId: string;
@@ -24,11 +24,94 @@ export function createAuthRepository(db: PrismaClient) {
       ? forTenant(institutionId).user.findFirst({ where })
       : db.user.findFirst({ where: { ...where, institutionId: null } });
 
+  // Marks the token used; false when it was used already (or concurrently).
+  const consume = async (tx: Prisma.TransactionClient, tokenId: string, now: Date) =>
+    (
+      await tx.verificationToken.updateMany({
+        where: { id: tokenId, usedAt: null },
+        data: { usedAt: now },
+      })
+    ).count > 0;
+
   return {
-    findInstitutionBySlug: (slug: string) =>
-      db.institution.findUnique({ where: { slug }, select: { id: true, isActive: true } }),
+    /**
+     * The user an email belongs to at the named institution (none named: the platform admin).
+     * `institutionId` is undefined when the slug is unknown or the institution is inactive.
+     */
+    async findUserForSignIn(slug: string | undefined, email: string) {
+      let institutionId: string | null | undefined = null;
+      if (slug) {
+        const found = await db.institution.findUnique({
+          where: { slug },
+          select: { id: true, isActive: true },
+        });
+        institutionId = found?.isActive ? found.id : undefined;
+      }
+      const user = institutionId === undefined ? null : await findUser(institutionId, { email });
+      return { institutionId, user };
+    },
 
     findUser,
+
+    /** Stores a new single-use token and retires the user's earlier unused ones of that type. */
+    issueVerificationToken: (data: {
+      userId: string;
+      type: VerificationTokenType;
+      tokenHash: string;
+      expiresAt: Date;
+    }) =>
+      db.$transaction([
+        db.verificationToken.updateMany({
+          where: { userId: data.userId, type: data.type, usedAt: null },
+          data: { usedAt: new Date() },
+        }),
+        db.verificationToken.create({ data }),
+      ]),
+
+    findVerificationToken: (tokenHash: string) =>
+      db.verificationToken.findUnique({
+        where: { tokenHash },
+        include: {
+          user: {
+            select: { id: true, institutionId: true, email: true, role: true, status: true },
+          },
+        },
+      }),
+
+    verifyEmail: (tokenId: string, userId: string, now: Date) =>
+      db.$transaction(async (tx) => {
+        if (!(await consume(tx, tokenId, now))) return false;
+        await tx.user.update({ where: { id: userId }, data: { emailVerifiedAt: now } });
+        return true;
+      }),
+
+    /** Sets the password, ends every session and audits it, all or nothing. */
+    resetPassword: (
+      tokenId: string,
+      user: { id: string; institutionId: string | null },
+      passwordHash: string,
+      now: Date,
+      ip: string | undefined,
+    ) =>
+      db.$transaction(async (tx) => {
+        if (!(await consume(tx, tokenId, now))) return false;
+        await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+        await tx.refreshToken.updateMany({
+          where: { userId: user.id, revokedAt: null },
+          data: { revokedAt: now },
+        });
+        await tx.auditLog.create({
+          data: {
+            action: 'auth.password_reset',
+            actorId: user.id,
+            institutionId: user.institutionId,
+            entityType: 'User',
+            entityId: user.id,
+            ip,
+          },
+        });
+        return true;
+      }),
 
     updateUser: (
       institutionId: string | null,
