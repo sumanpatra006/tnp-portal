@@ -10,8 +10,14 @@ export default [
     forbid,
   }),
   {
-    // Playwright tests run in Node, not the browser, so Node built-ins are fine there.
-    files: ['e2e/**', 'playwright.config.ts'],
+    // Tests and tool configs run in Node, not the browser, so Node built-ins are fine there.
+    files: [
+      'e2e/**',
+      'src/**/*.test.ts',
+      'next.config.ts',
+      'playwright.config.ts',
+      'vitest.config.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
