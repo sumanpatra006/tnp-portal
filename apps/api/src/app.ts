@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
+import { redactUrl } from './config/logger.js';
 import { openApiDocument } from './config/openapi.js';
 import { csrfProtection } from './middleware/csrf.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -34,7 +35,15 @@ export function createApp({
   app.set('trust proxy', 1);
 
   app.use(requestId);
-  app.use(pinoHttp({ logger, genReqId: (req) => (req as express.Request).id }));
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => (req as express.Request).id,
+      serializers: {
+        req: (req: { url: string }) => ({ ...req, url: redactUrl(req.url) }),
+      },
+    }),
+  );
   app.use(helmet());
   app.use(cors({ origin: webOrigin, credentials: true }));
   app.use(express.json({ limit: '100kb' }));

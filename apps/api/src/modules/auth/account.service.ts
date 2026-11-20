@@ -4,7 +4,9 @@ import {
   passwordSchema,
   usesStaffPasswordPolicy,
   type ForgotPasswordInput,
+  type InviteDetails,
   type ResetPasswordInput,
+  type Role,
 } from '@tnp/shared';
 import { z } from 'zod';
 import { isCommonPassword } from '../../assets/common-passwords.js';
@@ -17,6 +19,7 @@ import { hashToken } from './token.service.js';
 const HOUR_MS = 3_600_000;
 export const EMAIL_VERIFY_TTL_MS = 24 * HOUR_MS;
 export const PASSWORD_RESET_TTL_MS = 30 * 60_000;
+export const INVITE_TTL_MS = 7 * 24 * HOUR_MS;
 
 type Actor = { id: string; institutionId: string | null };
 
@@ -59,7 +62,18 @@ export function createAccountService({
       throw invalidToken();
     }
     if (row.user.status === 'SUSPENDED') throw invalidToken();
+    if (type === 'INVITE' && row.user.status !== 'INVITED') throw invalidToken();
     return row;
+  };
+
+  /** Full password policy for the account; a refusal is a 400 on `password`. */
+  const checkPolicy = (user: { role: Role; email: string }, password: string) => {
+    const policy = passwordSchema({
+      staff: usesStaffPasswordPolicy(user.role),
+      email: user.email,
+      isCommon: isCommonPassword,
+    });
+    z.object({ password: policy }).parse({ password });
   };
 
   return {
@@ -99,14 +113,41 @@ export function createAccountService({
 
     async resetPassword({ token, password }: ResetPasswordInput, ip: string | undefined) {
       const row = await redeemable(token, 'PASSWORD_RESET');
-      const policy = passwordSchema({
-        staff: usesStaffPasswordPolicy(row.user.role),
-        email: row.user.email,
-        isCommon: isCommonPassword,
-      });
-      z.object({ password: policy }).parse({ password });
+      checkPolicy(row.user, password);
       const hash = await passwords.hash(password);
       if (!(await repo.resetPassword(row.id, row.user, hash, new Date(), ip))) throw invalidToken();
+    },
+
+    /** Emails a 7-day link with which an invited user sets their password. */
+    async sendInvite(user: { id: string; email: string; name: string }, institutionName: string) {
+      const token = await issue(user.id, 'INVITE', INVITE_TTL_MS);
+      background(() =>
+        mailer.send({
+          to: user.email,
+          subject: `You are invited to ${institutionName} on the T&P Portal`,
+          text: `Hello ${user.name},
+
+You have been invited to the ${institutionName} placement portal. Open this link to set your password:
+
+${link('/accept-invite', token)}
+
+The link expires in 7 days.`,
+        }),
+      );
+    },
+
+    async inviteDetails(raw: string): Promise<InviteDetails> {
+      const { user } = await redeemable(raw, 'INVITE');
+      return { email: user.email, name: user.name, institutionName: user.institution?.name ?? '' };
+    },
+
+    /** Sets the first password and activates the account; returns the user to sign in. */
+    async acceptInvite(raw: string, password: string) {
+      const row = await redeemable(raw, 'INVITE');
+      checkPolicy(row.user, password);
+      const hash = await passwords.hash(password);
+      if (!(await repo.acceptInvite(row.id, row.user.id, hash, new Date()))) throw invalidToken();
+      return row.user;
     },
   };
 }

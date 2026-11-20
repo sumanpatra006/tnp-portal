@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 import type { Mailer } from './config/mailer.js';
 import type { SendCommand } from './middleware/rateLimit.js';
 import { createAuthModule } from './modules/auth/index.js';
+import { createUsersModule } from './modules/users/index.js';
 import type { TokenConfig } from './modules/auth/token.service.js';
 
 export type ApiDeps = {
@@ -19,5 +20,6 @@ export function apiRoutes(deps: ApiDeps): Router {
   const auth = createAuthModule(deps);
   const router = Router();
   router.use('/auth', auth.router);
+  router.use('/users', createUsersModule(auth).router);
   return router;
 }

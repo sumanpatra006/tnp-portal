@@ -71,5 +71,8 @@ export function createAuthModule(deps: {
     }),
     /** For other modules' routes. */
     authenticate: requireUser,
+    /** For other modules: invites and session control. */
+    account,
+    auth: service,
   };
 }

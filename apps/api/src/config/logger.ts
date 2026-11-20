@@ -28,3 +28,6 @@ export function createLogger(level: string, pretty: boolean): Logger {
     ...(pretty ? { transport: { target: 'pino-pretty', options: { singleLine: true } } } : {}),
   });
 }
+
+/** Tokens that travel in a URL path (invite links) are masked before the URL is logged. */
+export const redactUrl = (url: string) => url.replace(/(\/invites\/)[^/?#]+/g, '$1[redacted]');

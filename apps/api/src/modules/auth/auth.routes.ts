@@ -1,5 +1,8 @@
 import {
+  acceptInviteSchema,
   confirmEmailSchema,
+  inviteDetailsSchema,
+  inviteTokenParams,
   forgotPasswordSchema,
   loginResponseSchema,
   loginSchema,
@@ -121,6 +124,26 @@ registry.registerPath({
   responses: { 204: noContent, ...errors(400, 403) },
 });
 
+registry.registerPath({
+  method: 'get',
+  path: '/auth/invites/{token}',
+  tags: ['auth'],
+  summary: 'Who an invite is for, to show before the invitee sets a password',
+  request: { params: inviteTokenParams },
+  responses: { 200: { description: 'Invite', ...json(inviteDetailsSchema) }, ...errors(400) },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/auth/invites/{token}/accept',
+  tags: ['auth'],
+  summary: 'Set the first password (staff policy), activate the account and sign in',
+  request: { params: inviteTokenParams, body: json(acceptInviteSchema) },
+  responses: {
+    200: { description: 'Signed in', ...json(userResponseSchema) },
+    ...errors(400, 403),
+  },
+});
+
 export function authRoutes(
   c: AuthController,
   deps: {
@@ -146,6 +169,12 @@ export function authRoutes(
     authLimiter,
     validate({ body: forgotPasswordSchema }),
     c.forgotPassword,
+  );
+  router.get('/invites/:token', validate({ params: inviteTokenParams }), c.inviteDetails);
+  router.post(
+    '/invites/:token/accept',
+    validate({ params: inviteTokenParams, body: acceptInviteSchema }),
+    c.acceptInvite,
   );
   router.post('/password/reset', validate({ body: resetPasswordSchema }), c.resetPassword);
   router.get('/sessions', authenticate, c.sessions);

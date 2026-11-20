@@ -4,5 +4,6 @@ export * from './queues.js';
 export * from './schemas/auth.js';
 export * from './schemas/common.js';
 export * from './schemas/password.js';
+export * from './schemas/users.js';
 export * from './statuses.js';
 export * from './domain/stage.js';

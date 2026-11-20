@@ -73,7 +73,15 @@ export function createAuthRepository(db: PrismaClient) {
         where: { tokenHash },
         include: {
           user: {
-            select: { id: true, institutionId: true, email: true, role: true, status: true },
+            select: {
+              id: true,
+              institutionId: true,
+              email: true,
+              name: true,
+              role: true,
+              status: true,
+              institution: { select: { name: true } },
+            },
           },
         },
       }),
@@ -82,6 +90,18 @@ export function createAuthRepository(db: PrismaClient) {
       db.$transaction(async (tx) => {
         if (!(await consume(tx, tokenId, now))) return false;
         await tx.user.update({ where: { id: userId }, data: { emailVerifiedAt: now } });
+        return true;
+      }),
+
+    /** Sets the first password and activates the invited account, all or nothing. */
+    acceptInvite: (tokenId: string, userId: string, passwordHash: string, now: Date) =>
+      db.$transaction(async (tx) => {
+        if (!(await consume(tx, tokenId, now))) return false;
+        // The invite reached this inbox, so the address is verified too.
+        await tx.user.update({
+          where: { id: userId, status: 'INVITED' },
+          data: { passwordHash, status: 'ACTIVE', emailVerifiedAt: now },
+        });
         return true;
       }),
 

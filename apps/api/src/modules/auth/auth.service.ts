@@ -50,6 +50,13 @@ export function createAuthService({
   });
 
   return {
+    /** Signs a user in without a password step, e.g. right after they accept an invite. */
+    startSession: async (user: UserRow, device: Device) =>
+      signIn(user, await tokens.issueRefresh(user.id, device)),
+
+    /** Ends every session of a user, e.g. when an admin suspends them or changes their role. */
+    revokeAllSessions: (userId: string) => tokens.revokeAll(userId),
+
     /** No institution means the platform admin, who belongs to none. */
     async login({ email, password, institution }: LoginInput, device: Device) {
       const { institutionId, user } = await repo.findUserForSignIn(institution, email);

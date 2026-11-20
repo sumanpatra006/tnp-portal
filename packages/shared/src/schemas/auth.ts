@@ -61,12 +61,12 @@ export const forgotPasswordSchema = loginSchema.omit({ password: true });
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 /** The raw token from an emailed link: 32 random bytes, base64url. */
-const emailedToken = z.string().regex(/^[\w-]{43}$/);
+export const emailedTokenSchema = z.string().regex(/^[\w-]{43}$/);
 
-export const confirmEmailSchema = z.object({ token: emailedToken });
+export const confirmEmailSchema = z.object({ token: emailedTokenSchema });
 
 export const resetPasswordSchema = z.object({
-  token: emailedToken,
+  token: emailedTokenSchema,
   // The full policy needs the account (staff length, email), so the API checks it after lookup.
   password: z
     .string()

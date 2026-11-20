@@ -1,4 +1,9 @@
-import type { ForgotPasswordInput, LoginInput, ResetPasswordInput } from '@tnp/shared';
+import type {
+  AcceptInviteInput,
+  ForgotPasswordInput,
+  LoginInput,
+  ResetPasswordInput,
+} from '@tnp/shared';
 import type { Request, RequestHandler, Response } from 'express';
 import { AppError } from '../../utils/AppError.js';
 import type { AccountService } from './account.service.js';
@@ -83,6 +88,16 @@ export function createAuthController(
       await account.resetPassword(req.body as ResetPasswordInput, req.ip);
       clearAuthCookies(res, isProduction);
       res.status(204).end();
+    }) satisfies RequestHandler,
+
+    inviteDetails: (async (req, res) => {
+      res.json(await account.inviteDetails(String(req.params.token)));
+    }) satisfies RequestHandler,
+
+    acceptInvite: (async (req, res) => {
+      const { password } = req.body as AcceptInviteInput;
+      const user = await account.acceptInvite(String(req.params.token), password);
+      signedIn(res, await service.startSession(user, device(req)));
     }) satisfies RequestHandler,
 
     revokeSession: (async (req, res) => {

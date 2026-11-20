@@ -1,7 +1,7 @@
 import { Writable } from 'node:stream';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
-import { REDACT_PATHS } from './logger.js';
+import { REDACT_PATHS, redactUrl } from './logger.js';
 
 function capture() {
   const lines: string[] = [];
@@ -32,5 +32,17 @@ describe('logger redaction', () => {
       expect(out).not.toContain(secret);
     }
     expect(out).toContain('[redacted]');
+  });
+});
+
+describe('redactUrl', () => {
+  it('masks the token in invite paths and leaves other URLs alone', () => {
+    const token = 'a'.repeat(43);
+    expect(redactUrl(`/api/v1/auth/invites/${token}`)).toBe('/api/v1/auth/invites/[redacted]');
+    expect(redactUrl(`/api/v1/auth/invites/${token}/accept?x=1`)).toBe(
+      '/api/v1/auth/invites/[redacted]/accept?x=1',
+    );
+    expect(redactUrl('/api/v1/users/invites')).toBe('/api/v1/users/invites');
+    expect(redactUrl('/api/v1/users?cursor=abc')).toBe('/api/v1/users?cursor=abc');
   });
 });
