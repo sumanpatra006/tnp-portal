@@ -32,7 +32,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          'fixed inset-y-0 z-50 flex w-full max-w-panel flex-col gap-4 overflow-y-auto border-line bg-muted p-6 text-ink shadow-float',
+          'fixed inset-y-0 z-50 flex w-full max-w-panel flex-col gap-4 overflow-y-auto overscroll-contain border-line bg-muted p-6 text-ink shadow-float',
           side === 'right'
             ? 'right-0 border-l animate-enter-panel'
             : 'left-0 border-r animate-enter-panel-left',

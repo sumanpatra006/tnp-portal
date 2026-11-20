@@ -26,7 +26,7 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         className={cn(
           floatingSurface,
-          'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-48 overflow-y-auto p-1 animate-enter-fade',
+          'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-48 overflow-y-auto overscroll-contain p-1 animate-enter-fade',
           className,
         )}
         {...props}

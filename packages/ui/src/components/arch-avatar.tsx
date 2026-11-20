@@ -11,7 +11,11 @@ const SIZES = {
 } as const;
 
 const initials = (name: string) => {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  // Words that start with a letter, so "Student 01" gives "S", not "0".
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => /^\p{L}/u.test(w));
   const first = words[0]?.[0] ?? '';
   const last = words.length > 1 ? (words.at(-1)?.[0] ?? '') : '';
   return (first + last).toUpperCase();

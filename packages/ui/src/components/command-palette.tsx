@@ -44,7 +44,7 @@ function CommandPalette({ open, onOpenChange, items, onNavigate }: CommandPalett
               className="h-14 w-full bg-transparent px-2 type-body text-ink placeholder:text-ink-muted"
             />
           </div>
-          <Command.List className="max-h-80 overflow-y-auto p-2">
+          <Command.List className="max-h-80 overflow-y-auto overscroll-contain p-2">
             <Command.Empty className="px-3 py-6 text-center type-body-dense text-ink-muted">
               No matches.
             </Command.Empty>

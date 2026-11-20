@@ -222,7 +222,7 @@ function DataTable<TData extends RowData>({
       ) : showEmpty ? (
         empty
       ) : (
-        <div className="md:overflow-x-auto md:rounded-sheet md:border md:border-line">
+        <div className="md:overflow-x-auto md:overflow-y-hidden md:rounded-sheet md:border md:border-line">
           {/* Explicit roles keep table semantics when small screens restyle rows as cards. */}
           <table
             role="table"

@@ -8,10 +8,20 @@ type EmptyStateProps = {
   action?: ReactNode;
   /** Decorative art, framed in the arch. */
   illustration?: ReactNode;
+  /** 3 when the state sits under a section heading. */
+  headingLevel?: 2 | 3;
   className?: string;
 };
 
-function EmptyState({ title, description, action, illustration, className }: EmptyStateProps) {
+function EmptyState({
+  title,
+  description,
+  action,
+  illustration,
+  headingLevel = 2,
+  className,
+}: EmptyStateProps) {
+  const Heading = headingLevel === 3 ? 'h3' : 'h2';
   return (
     <section
       data-slot="empty-state"
@@ -24,7 +34,7 @@ function EmptyState({ title, description, action, illustration, className }: Emp
         {illustration}
       </div>
       <div className="flex max-w-measure flex-col gap-3">
-        <h2 className="type-headline text-ink">{title}</h2>
+        <Heading className="type-headline text-ink">{title}</Heading>
         {description && <p className="type-body text-ink-muted">{description}</p>}
       </div>
       {action}

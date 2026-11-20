@@ -134,8 +134,8 @@ function AppShell({
   const menuButton = useRef<HTMLButtonElement>(null);
   const shortcut = useSyncExternalStore(
     () => () => {},
-    () => (isMac() ? '⌘K' : 'Ctrl K'),
-    () => 'Ctrl K',
+    () => (isMac() ? '⌘\u00a0K' : 'Ctrl\u00a0K'),
+    () => 'Ctrl\u00a0K',
   );
   const current = activeItem(nav, currentPath);
 

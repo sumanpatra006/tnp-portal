@@ -100,6 +100,7 @@
 }
 
 @utility type-display {
+  text-wrap: balance;
   font-family: var(--font-display);
   font-size: clamp(3.5rem, 8vw, 6rem);
   font-weight: 700;
@@ -109,6 +110,7 @@
 }
 
 @utility type-headline {
+  text-wrap: balance;
   font-family: var(--font-display);
   font-size: clamp(2.25rem, 4vw, 3.25rem);
   font-weight: 600;
@@ -118,6 +120,7 @@
 }
 
 @utility type-title {
+  text-wrap: balance;
   font-family: var(--font-sans);
   font-size: 1.25rem;
   font-weight: 600;
@@ -198,7 +201,8 @@
   --shadow-lg: var(--elevation-float);
 }
 
-:root {
+:root,
+.light {
   color-scheme: light;
   --surface: var(--color-clean-white);
   --surface-raised: var(--color-soft-cream);
@@ -288,6 +292,8 @@
 
 @layer base {
   html {
+    /* Keeps focused elements clear of the 56px sticky top bar. */
+    scroll-padding-top: 4rem;
     background-color: var(--surface);
     color: var(--ink);
     caret-color: var(--ink);
