@@ -2,6 +2,7 @@ import type {
   AcceptInviteInput,
   ForgotPasswordInput,
   LoginInput,
+  RegisterStudentInput,
   ResetPasswordInput,
 } from '@tnp/shared';
 import type { Request, RequestHandler, Response } from 'express';
@@ -88,6 +89,13 @@ export function createAuthController(
       await account.resetPassword(req.body as ResetPasswordInput, req.ip);
       clearAuthCookies(res, isProduction);
       res.status(204).end();
+    }) satisfies RequestHandler,
+
+    registerStudent: (async (req, res) => {
+      const user = await account.registerStudent(req.body as RegisterStudentInput);
+      const session = await service.startSession(user, device(req));
+      setAuthCookies(res, session, isProduction);
+      res.status(201).json({ user: session.user });
     }) satisfies RequestHandler,
 
     inviteDetails: (async (req, res) => {

@@ -66,6 +66,8 @@ model User {
   /// Encrypted at rest by the API; never stored in plain text.
   totpSecret      String?
   totpEnabledAt   DateTime?
+  /// When the user agreed to the data-processing notice (DPDP Act 2023) at sign-up.
+  consentAt       DateTime?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 

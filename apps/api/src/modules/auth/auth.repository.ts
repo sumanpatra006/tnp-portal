@@ -93,6 +93,30 @@ export function createAuthRepository(db: PrismaClient) {
         return true;
       }),
 
+    /** An unclaimed allow-list row: exact reg no, email in any letter case. */
+    findAllowlistEntry: (institutionId: string, regNo: string, email: string) =>
+      forTenant(institutionId).studentAllowlist.findFirst({
+        where: { regNo, email: { equals: email, mode: 'insensitive' }, claimedAt: null },
+      }),
+
+    /** Claims the allow-list row and creates the student, or returns null if it was claimed first. */
+    registerStudent: (
+      institutionId: string,
+      entryId: string,
+      user: { email: string; name: string; passwordHash: string },
+      now: Date,
+    ) =>
+      forTenant(institutionId).$transaction(async (tx) => {
+        const { count } = await tx.studentAllowlist.updateMany({
+          where: { id: entryId, claimedAt: null },
+          data: { claimedAt: now },
+        });
+        if (count === 0) return null;
+        return tx.user.create({
+          data: { ...user, role: 'STUDENT', status: 'ACTIVE', consentAt: now },
+        });
+      }),
+
     /** Sets the first password and activates the invited account, all or nothing. */
     acceptInvite: (tokenId: string, userId: string, passwordHash: string, now: Date) =>
       db.$transaction(async (tx) => {

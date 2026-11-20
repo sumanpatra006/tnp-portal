@@ -6,6 +6,7 @@ import {
   forgotPasswordSchema,
   loginResponseSchema,
   loginSchema,
+  registerStudentSchema,
   resetPasswordSchema,
   sessionIdParams,
   sessionsResponseSchema,
@@ -125,6 +126,19 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'post',
+  path: '/auth/register/student',
+  tags: ['auth'],
+  summary:
+    'Student sign-up against the college allow-list; signs in and emails a verification link',
+  description: 'Any mismatch answers REGISTRATION_NOT_ALLOWED. Limited to 5 tries per 15 minutes.',
+  request: { body: json(registerStudentSchema) },
+  responses: {
+    201: { description: 'Registered and signed in', ...json(userResponseSchema) },
+    ...errors(400, 403, 429),
+  },
+});
+registry.registerPath({
   method: 'get',
   path: '/auth/invites/{token}',
   tags: ['auth'],
@@ -169,6 +183,12 @@ export function authRoutes(
     authLimiter,
     validate({ body: forgotPasswordSchema }),
     c.forgotPassword,
+  );
+  router.post(
+    '/register/student',
+    authLimiter,
+    validate({ body: registerStudentSchema }),
+    c.registerStudent,
   );
   router.get('/invites/:token', validate({ params: inviteTokenParams }), c.inviteDetails);
   router.post(

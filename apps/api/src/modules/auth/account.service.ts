@@ -5,6 +5,7 @@ import {
   usesStaffPasswordPolicy,
   type ForgotPasswordInput,
   type InviteDetails,
+  type RegisterStudentInput,
   type ResetPasswordInput,
   type Role,
 } from '@tnp/shared';
@@ -31,6 +32,13 @@ export type AccountServiceDeps = {
   /** Runs work after the response is sent and logs its failure. */
   background: (task: () => Promise<void>) => void;
 };
+
+const registrationNotAllowed = () =>
+  new AppError(
+    'REGISTRATION_NOT_ALLOWED',
+    403,
+    'We could not register you with these details. Check them, or contact your T&P cell.',
+  );
 
 const invalidToken = () =>
   new AppError('INVALID_TOKEN', 400, 'This link is invalid or has expired. Ask for a new one.');
@@ -66,6 +74,17 @@ export function createAccountService({
     return row;
   };
 
+  const sendVerification = async (user: { id: string; email: string }) => {
+    const token = await issue(user.id, 'EMAIL_VERIFY', EMAIL_VERIFY_TTL_MS);
+    background(() =>
+      mailer.send({
+        to: user.email,
+        subject: 'Verify your email address',
+        text: `Open this link to verify your email address:\n\n${link('/verify-email', token)}\n\nThe link expires in 24 hours. If you did not ask for it, ignore this email.`,
+      }),
+    );
+  };
+
   /** Full password policy for the account; a refusal is a 400 on `password`. */
   const checkPolicy = (user: { role: Role; email: string }, password: string) => {
     const policy = passwordSchema({
@@ -80,14 +99,34 @@ export function createAccountService({
     async requestEmailVerification(actor: Actor) {
       const user = await repo.findUser(actor.institutionId, { id: actor.id });
       if (!user || user.emailVerifiedAt) return;
-      const token = await issue(user.id, 'EMAIL_VERIFY', EMAIL_VERIFY_TTL_MS);
-      background(() =>
-        mailer.send({
-          to: user.email,
-          subject: 'Verify your email address',
-          text: `Open this link to verify your email address:\n\n${link('/verify-email', token)}\n\nThe link expires in 24 hours. If you did not ask for it, ignore this email.`,
-        }),
+      await sendVerification(user);
+    },
+
+    /**
+     * Creates an active, unverified student account from an unclaimed allow-list row and emails
+     * a verification link. Every refusal is the same REGISTRATION_NOT_ALLOWED.
+     */
+    async registerStudent(input: RegisterStudentInput) {
+      const { institutionId, user: existing } = await repo.findUserForSignIn(
+        input.institution,
+        input.email,
       );
+      const entry = institutionId
+        ? await repo.findAllowlistEntry(institutionId, input.regNo, input.email)
+        : null;
+      if (!institutionId || !entry || existing) throw registrationNotAllowed();
+
+      checkPolicy({ role: 'STUDENT', email: input.email }, input.password);
+      const passwordHash = await passwords.hash(input.password);
+      const user = await repo.registerStudent(
+        institutionId,
+        entry.id,
+        { email: input.email, name: entry.name, passwordHash },
+        new Date(),
+      );
+      if (!user) throw registrationNotAllowed();
+      await sendVerification(user);
+      return user;
     },
 
     async confirmEmail(raw: string) {

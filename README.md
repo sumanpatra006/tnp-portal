@@ -43,7 +43,7 @@ pnpm dev
 
 ### Seeded accounts (local only)
 
-The seed creates `demo-college` and `second-college`, each with one user per role, plus a platform super admin. Emails follow `<role>@<college>.test` (for example `tnp-officer@demo-college.test`; the super admin is `super-admin@platform.test`). Every seeded account has the password `Password@123456`. These accounts and the password exist only for local development; never seed a shared or production database.
+The seed creates `demo-college` and `second-college`, each with one user per role, plus a platform super admin. Emails follow `<role>@<college>.test` (for example `tnp-officer@demo-college.test`; the super admin is `super-admin@platform.test`). Every seeded account has the password `Password@123456`. It also adds a `CSE` department and three unclaimed allow-list students per college (`student1@demo-college.test` with reg no `DEMO-CSE-2027-001`, and so on; `SECOND-…` for `second-college`) that you can register with. These accounts and the password exist only for local development; never seed a shared or production database.
 
 ## Commands
 

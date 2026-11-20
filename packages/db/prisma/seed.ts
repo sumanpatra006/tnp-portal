@@ -39,6 +39,33 @@ async function main() {
       });
     }
     console.log(`seeded ${slug}: ${TENANT_ROLES.length} users`);
+
+    // Until the CSV import exists: a department and unclaimed allow-list rows to register with.
+    const department = await prisma.department.upsert({
+      where: { institutionId_code: { institutionId: institution.id, code: 'CSE' } },
+      update: {},
+      create: {
+        institutionId: institution.id,
+        code: 'CSE',
+        name: 'Computer Science and Engineering',
+      },
+    });
+    for (const n of [1, 2, 3]) {
+      const regNo = `${slug.split('-')[0]?.toUpperCase()}-CSE-2027-00${n}`;
+      await prisma.studentAllowlist.upsert({
+        where: { institutionId_regNo: { institutionId: institution.id, regNo } },
+        update: {},
+        create: {
+          institutionId: institution.id,
+          regNo,
+          email: `student${n}@${slug}.test`,
+          name: `Sample Student ${n}`,
+          departmentId: department.id,
+          graduationYear: 2027,
+        },
+      });
+    }
+    console.log(`seeded ${slug}: CSE department and 3 allow-list students`);
   }
 
   // SUPER_ADMIN has no institution, and Postgres treats NULLs in the unique key as distinct,

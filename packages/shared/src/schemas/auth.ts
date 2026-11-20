@@ -74,3 +74,18 @@ export const resetPasswordSchema = z.object({
     .max(PASSWORD_MAX_LENGTH * 2),
 });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+/** Student sign-up: must match the college's allow-list, and the student must consent. */
+export const registerStudentSchema = z.object({
+  institution: institutionSlugSchema,
+  regNo: z.string().trim().min(1).max(50),
+  email: emailSchema,
+  // The student policy is applied by the API together with the email check.
+  password: z
+    .string()
+    .min(1)
+    .max(PASSWORD_MAX_LENGTH * 2),
+  /** Agreement to the data-processing notice (DPDP Act 2023); must be explicitly true. */
+  consent: z.literal(true),
+});
+export type RegisterStudentInput = z.infer<typeof registerStudentSchema>;
