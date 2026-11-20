@@ -83,3 +83,45 @@ describe('api()', () => {
     await expect(mod.send('/things', 'DELETE')).resolves.toBeUndefined();
   });
 });
+
+describe('expired sessions', () => {
+  it('refreshes once for concurrent requests and retries each', async () => {
+    let refreshed = false;
+    const fetchMock = mockFetch((url) => {
+      if (url.endsWith('/auth/refresh')) {
+        refreshed = true;
+        return json(200, { user: {} });
+      }
+      return refreshed
+        ? json(200, { ok: true })
+        : json(401, { error: { code: 'UNAUTHENTICATED', message: 'expired' } });
+    });
+    await expect(Promise.all([mod.api('/a'), mod.api('/b')])).resolves.toEqual([
+      { ok: true },
+      { ok: true },
+    ]);
+    const refreshCalls = fetchMock.mock.calls.filter(([u]) =>
+      (u instanceof Request ? u.url : u.toString()).endsWith('/auth/refresh'),
+    );
+    expect(refreshCalls).toHaveLength(1);
+  });
+
+  it('does not try to refresh on sign-in endpoints', async () => {
+    const fetchMock = mockFetch(() =>
+      json(401, { error: { code: 'UNAUTHENTICATED', message: 'challenge expired' } }),
+    );
+    await expect(mod.send('/auth/2fa/challenge', 'POST', {})).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+    });
+    expect(
+      fetchMock.mock.calls.some(([u]) =>
+        (u instanceof Request ? u.url : u.toString()).endsWith('/auth/refresh'),
+      ),
+    ).toBe(false);
+  });
+
+  it('gives up with the original error when the refresh fails', async () => {
+    mockFetch(() => json(401, { error: { code: 'UNAUTHENTICATED', message: 'expired' } }));
+    await expect(mod.api('/a')).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+  });
+});

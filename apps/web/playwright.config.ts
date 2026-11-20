@@ -9,6 +9,8 @@ const ci = Boolean(process.env.CI);
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
+  // The tests share seeded accounts, so they run one at a time.
+  workers: 1,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: ci ? [['github'], ['list']] : 'list',

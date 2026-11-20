@@ -1,5 +1,4 @@
 import type { CookieOptions, Response } from 'express';
-import { ACCESS_TTL_SECONDS } from './token.service.js';
 
 export const ACCESS_COOKIE = 'access_token';
 export const REFRESH_COOKIE = 'refresh_token';
@@ -26,9 +25,11 @@ export function setAuthCookies(
   tokens: { access: string; refresh: string; refreshExpiresAt: Date },
   isProduction: boolean,
 ) {
+  // The JWT inside expires after 15 minutes, but the cookie lives as long as the session, so the
+  // web app can tell an expired session (refresh it) from no session (sign in).
   res.cookie(ACCESS_COOKIE, tokens.access, {
     ...accessOptions(isProduction),
-    maxAge: ACCESS_TTL_SECONDS * 1000,
+    expires: tokens.refreshExpiresAt,
   });
   res.cookie(REFRESH_COOKIE, tokens.refresh, {
     ...refreshOptions,

@@ -34,9 +34,38 @@ function freshCsrfToken() {
   return csrfRequest;
 }
 
+// Sign-in steps answer 401 for their own reasons; an expired session never applies to them.
+const SESSIONLESS = [
+  '/auth/csrf',
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/2fa/challenge',
+  '/auth/register/',
+  '/auth/password/',
+  '/auth/verify-email/confirm',
+  '/auth/invites/',
+];
+
+let refreshing: Promise<boolean> | undefined;
+
+/**
+ * Swaps the refresh cookie for a new session. Single-flight: everything that hits an expired
+ * session at once shares one refresh, because a refresh token works only once.
+ */
+export function refreshSession() {
+  refreshing ??= api('/auth/refresh', { method: 'POST' })
+    .then(() => true)
+    .catch(() => false)
+    .finally(() => (refreshing = undefined));
+  return refreshing;
+}
+
 /**
  * Calls the API with cookies, returns typed JSON, throws ApiError on any non-2xx response.
  * Mutations carry the CSRF header; a rejected token is refreshed and the request retried once.
+ * An expired session is refreshed once and the request retried; if that fails in the browser,
+ * the user is sent to sign in.
  */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const mutating = !['GET', 'HEAD'].includes((init.method ?? 'GET').toUpperCase());
@@ -60,6 +89,20 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     body.error.code === 'CSRF_TOKEN_INVALID'
   ) {
     ({ res, body } = await send(await freshCsrfToken()));
+  }
+
+  const expired =
+    res.status === 401 &&
+    isErrorBody(body) &&
+    body.error.code === 'UNAUTHENTICATED' &&
+    !SESSIONLESS.some((prefix) => path.startsWith(prefix));
+  if (expired) {
+    if (await refreshSession()) {
+      ({ res, body } = await send(mutating ? csrfToken : undefined));
+    } else if (typeof window !== 'undefined') {
+      const here = window.location.pathname + window.location.search;
+      window.location.assign(`/login?next=${encodeURIComponent(here)}`);
+    }
   }
 
   if (!res.ok) {

@@ -7,6 +7,7 @@ type UserRow = {
   role: Role;
   institutionId: string | null;
   totpEnabledAt: Date | null;
+  institution?: { name: string } | null;
 };
 type SessionRow = {
   familyId: string;
@@ -22,6 +23,7 @@ export const toAuthUser = (u: UserRow): AuthUser => ({
   email: u.email,
   role: u.role,
   institutionId: u.institutionId,
+  institutionName: u.institution?.name ?? null,
   twoFactorEnabled: u.totpEnabledAt !== null,
 });
 

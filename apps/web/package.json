@@ -28,6 +28,7 @@
     "@tanstack/react-query": "^5.108.1",
     "@tnp/shared": "workspace:^",
     "@tnp/ui": "workspace:^",
+    "jose": "^6.2.18",
     "lucide-react": "^1.76.0",
     "next": "^15",
     "react": "^19",

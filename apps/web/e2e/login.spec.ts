@@ -16,7 +16,8 @@ test('a T&P staff member signs in and lands on the T&P portal', async ({ page })
 test('a wrong password shows a plain message and stays on the form', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('College code').fill('demo-college');
-  await page.getByLabel('Email').fill('tnp-staff@demo-college.test');
+  // A new address each run, so repeated local runs never meet the sign-in rate limit.
+  await page.getByLabel('Email').fill(`nobody-${Date.now()}@demo-college.test`);
   await page.getByLabel('Password', { exact: true }).fill('not the password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   // Next.js adds its own empty role="alert" route announcer, so match ours by text.

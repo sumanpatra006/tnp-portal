@@ -21,10 +21,11 @@ type AuditRow = Prisma.AuditLogUncheckedCreateInput;
  * institution-less platform admin.
  */
 export function createAuthRepository(db: PrismaClient) {
+  const withInstitution = { institution: { select: { name: true } } } as const;
   const findUser = (institutionId: string | null, where: UserKey) =>
     institutionId
-      ? forTenant(institutionId).user.findFirst({ where })
-      : db.user.findFirst({ where: { ...where, institutionId: null } });
+      ? forTenant(institutionId).user.findFirst({ where, include: withInstitution })
+      : db.user.findFirst({ where: { ...where, institutionId: null }, include: withInstitution });
 
   // Marks the token used; false when it was used already (or concurrently).
   const consume = async (tx: Prisma.TransactionClient, tokenId: string, now: Date) =>
@@ -117,6 +118,7 @@ export function createAuthRepository(db: PrismaClient) {
         if (count === 0) return null;
         return tx.user.create({
           data: { ...user, role: 'STUDENT', status: 'ACTIVE', consentAt: now },
+          include: withInstitution,
         });
       }),
 

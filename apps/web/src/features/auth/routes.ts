@@ -1,4 +1,4 @@
-import { requiresTwoFactor, type AuthUser, type Role } from '@tnp/shared';
+import { ROLES, requiresTwoFactor, type AuthUser, type Role } from '@tnp/shared';
 
 /** Where each role lands after signing in. */
 export const ROLE_HOME: Record<Role, string> = {
@@ -24,4 +24,13 @@ export function afterSignIn(
 ) {
   if (requiresTwoFactor(user.role) && !user.twoFactorEnabled) return SECURITY_SETTINGS;
   return safeNext(next) ?? ROLE_HOME[user.role];
+}
+
+export const isRole = (value: unknown): value is Role =>
+  typeof value === 'string' && (ROLES as readonly string[]).includes(value);
+
+/** A role may enter only the portal its home is in: /student, /tnp, /recruiter or /platform. */
+export function canEnter(role: Role, pathname: string) {
+  const portal = `/${pathname.split('/')[1] ?? ''}`;
+  return ROLE_HOME[role] === portal;
 }

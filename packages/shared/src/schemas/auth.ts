@@ -32,6 +32,7 @@ export const authUserSchema = z.object({
   email: z.string(),
   role: z.enum(ROLES),
   institutionId: z.string().nullable(),
+  institutionName: z.string().nullable(),
   twoFactorEnabled: z.boolean(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;

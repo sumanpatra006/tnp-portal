@@ -239,7 +239,8 @@ describe('auth cookies', () => {
   it('sets httpOnly SameSite=Lax cookies, with the refresh token limited to the auth path', async () => {
     const res = await request(app(true)).get('/set');
     expect(cookie(res, 'access_token')).toMatch(/Path=\/;.*HttpOnly; Secure; SameSite=Lax/);
-    expect(cookie(res, 'access_token')).toContain('Max-Age=900');
+    // The cookie lasts as long as the session; the JWT inside expires after 15 minutes.
+    expect(cookie(res, 'access_token')).toMatch(/Expires=/);
     expect(cookie(res, 'refresh_token')).toMatch(
       /Path=\/api\/v1\/auth;.*HttpOnly; Secure; SameSite=Lax/,
     );

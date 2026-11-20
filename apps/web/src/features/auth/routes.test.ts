@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterSignIn, safeNext, SECURITY_SETTINGS } from './routes';
+import { afterSignIn, canEnter, isRole, safeNext, SECURITY_SETTINGS } from './routes';
 
 describe('safeNext', () => {
   it.each([
@@ -27,5 +27,27 @@ describe('afterSignIn', () => {
     expect(afterSignIn({ role: 'TNP_OFFICER', twoFactorEnabled: true }, '/tnp/x')).toBe('/tnp/x');
     expect(afterSignIn({ role: 'STUDENT', twoFactorEnabled: false }, '//evil')).toBe('/student');
     expect(afterSignIn({ role: 'RECRUITER', twoFactorEnabled: false })).toBe('/recruiter');
+  });
+});
+
+describe('canEnter', () => {
+  it.each([
+    ['STUDENT', '/student/drives', true],
+    ['STUDENT', '/tnp', false],
+    ['TNP_STAFF', '/tnp/students', true],
+    ['COLLEGE_ADMIN', '/tnp', true],
+    ['TNP_OFFICER', '/platform', false],
+    ['RECRUITER', '/recruiter/drives/1', true],
+    ['RECRUITER', '/recruiterx', false],
+    ['SUPER_ADMIN', '/platform', true],
+    ['SUPER_ADMIN', '/student', false],
+  ] as const)('%s at %s → %s', (role, path, expected) => {
+    expect(canEnter(role, path)).toBe(expected);
+  });
+
+  it('recognises only real roles', () => {
+    expect(isRole('STUDENT')).toBe(true);
+    expect(isRole('ROOT')).toBe(false);
+    expect(isRole(undefined)).toBe(false);
   });
 });

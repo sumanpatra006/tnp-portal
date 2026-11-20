@@ -11,29 +11,52 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@tnp/ui';
+import type { AuthUser } from '@tnp/shared';
+import { LogOutIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { SECURITY_SETTINGS } from '@/features/auth/routes';
+import { send } from '@/lib/api';
 import { PORTAL_NAV, type Portal } from './portal-nav';
 
-type PortalShellProps = { portal: Portal; defaultCollapsed: boolean; children: ReactNode };
+type PortalShellProps = {
+  portal: Portal;
+  user: AuthUser;
+  defaultCollapsed: boolean;
+  children: ReactNode;
+};
 
-// Placeholder identity until auth (#29, #30) supplies the institution and user.
-const SAMPLE_INSTITUTION = { name: 'Demo College' };
+async function signOut() {
+  try {
+    await send('/auth/logout', 'POST');
+  } finally {
+    // A full load drops every cached query along with the session.
+    window.location.assign('/login');
+  }
+}
 
-function AccountMenu() {
+function AccountMenu({ user }: { user: AuthUser }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="size-11 px-0" aria-label="Account">
-          <ArchAvatar name="Guest" size={32} />
+        <Button variant="ghost" className="size-11 px-0" aria-label={`Account: ${user.name}`}>
+          <ArchAvatar name={user.name} size={32} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Not signed in</DropdownMenuLabel>
+        <DropdownMenuLabel className="flex flex-col">
+          <span className="type-label text-ink">{user.name}</span>
+          <span className="type-body-dense text-ink-muted">{user.email}</span>
+        </DropdownMenuLabel>
         <DropdownMenuGroup>
           <DropdownMenuItem asChild>
-            <Link href="/login">Sign in</Link>
+            <Link href={SECURITY_SETTINGS}>
+              <ShieldCheckIcon aria-hidden /> Security
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void signOut()}>
+            <LogOutIcon aria-hidden /> Sign out
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
@@ -41,18 +64,18 @@ function AccountMenu() {
   );
 }
 
-export function PortalShell({ portal, defaultCollapsed, children }: PortalShellProps) {
+export function PortalShell({ portal, user, defaultCollapsed, children }: PortalShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   return (
     <AppShell
-      institution={SAMPLE_INSTITUTION}
+      institution={{ name: user.institutionName ?? 'Platform' }}
       nav={PORTAL_NAV[portal]}
       currentPath={pathname}
       linkAs={Link}
       onNavigate={(href) => router.push(href)}
       defaultCollapsed={defaultCollapsed}
-      userMenu={<AccountMenu />}
+      userMenu={<AccountMenu user={user} />}
     >
       {children}
     </AppShell>
