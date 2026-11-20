@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
-    "build": "tsup src/server.ts --format esm --target node22 --clean",
+    "build": "tsup src/server.ts --format esm --target node22 --clean && node -e \"require('node:fs').copyFileSync('src/assets/common-passwords.json.gz', 'dist/common-passwords.json.gz')\"",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -27,6 +27,7 @@
   "dependencies": {
     "@tnp/db": "workspace:^",
     "@tnp/shared": "workspace:^",
+    "argon2": "^0.45.2",
     "cookie-parser": "^1",
     "cors": "^2",
     "express": "^5",

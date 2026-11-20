@@ -1,14 +1,24 @@
 import { pino, type Logger } from 'pino';
 
+// pino matches these keys at the top level and one level down; it has no recursive wildcard,
+// so never log a whole request body or a nested object that may hold them.
+const SECRET_KEYS = [
+  'password',
+  'currentPassword',
+  'newPassword',
+  'passwordHash',
+  'token',
+  'totpSecret',
+  'email',
+  'phone',
+];
+
 export const REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'res.headers["set-cookie"]',
-  '*.password',
-  '*.passwordHash',
-  '*.token',
-  '*.email',
-  '*.phone',
+  ...SECRET_KEYS,
+  ...SECRET_KEYS.map((key) => `*.${key}`),
 ];
 
 export function createLogger(level: string, pretty: boolean): Logger {

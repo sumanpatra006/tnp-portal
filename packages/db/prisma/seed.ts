@@ -1,8 +1,13 @@
 import { PrismaClient, Role } from '@prisma/client';
+import { PASSWORD_HASH_PARAMS } from '@tnp/shared';
+import argon2 from 'argon2';
 
 const prisma = new PrismaClient();
 
-// Two tenants so tenancy bugs show up locally. Passwords are set by a later seed step.
+/** Local development only: every seeded account gets this password. */
+const DEV_PASSWORD = 'Password@123456';
+
+// Two tenants so tenancy bugs show up locally.
 const INSTITUTIONS = [
   { slug: 'demo-college', name: 'Demo College of Engineering' },
   { slug: 'second-college', name: 'Second College of Engineering' },
@@ -46,6 +51,18 @@ async function main() {
     });
   }
   console.log('seeded platform super admin');
+
+  // Same Argon2id parameters as the API's password service. Only accounts without a password
+  // are touched, so re-running the seed never overwrites a password changed through the app.
+  const passwordHash = await argon2.hash(DEV_PASSWORD, {
+    type: argon2.argon2id,
+    ...PASSWORD_HASH_PARAMS,
+  });
+  const { count } = await prisma.user.updateMany({
+    where: { passwordHash: null, email: { endsWith: '.test' } },
+    data: { passwordHash },
+  });
+  console.log(`set the dev password on ${count} users`);
 }
 
 main()
