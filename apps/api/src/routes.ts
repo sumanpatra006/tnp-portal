@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import type { Logger } from 'pino';
 import type { Mailer } from './config/mailer.js';
+import type { ImportQueue } from './config/queue.js';
+import type { Storage } from './config/storage.js';
+import { createImportsModule } from './modules/imports/index.js';
 import type { Turnstile } from './config/turnstile.js';
 import type { SendCommand } from './middleware/rateLimit.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
@@ -18,6 +21,8 @@ export type ApiDeps = {
   mailer: Mailer;
   turnstile: Turnstile;
   salesNotifyEmail: string;
+  storage: Storage;
+  importQueue: ImportQueue;
   webOrigin: string;
   logger: Logger;
 };
@@ -30,6 +35,7 @@ export function apiRoutes(deps: ApiDeps): Router {
   router.use('/auth', auth.router);
   router.use('/users', createUsersModule({ ...auth, audit }).router);
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);
+  router.use('/imports', createImportsModule({ ...deps, ...auth, audit }).router);
   router.use('/public/leads', createLeadsModule(deps).router);
   router.use(
     '/public/institutions',

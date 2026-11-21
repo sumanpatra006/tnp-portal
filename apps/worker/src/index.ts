@@ -3,6 +3,8 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { loadEnv } from './env.js';
+import { createImportProcessor } from './processors/import.js';
+import { createStorage } from './storage.js';
 import {
   createSystemProcessor,
   HEARTBEAT_EVERY_MS,
@@ -28,9 +30,22 @@ await systemQueue.upsertJobScheduler(
   { name: 'heartbeat' },
 );
 
-const worker = new Worker(QUEUES.system, createSystemProcessor(logger), { connection });
-worker.on('failed', (job, err) => logger.error({ jobId: job?.id, err }, 'job failed'));
-worker.on('error', (err) => logger.error({ err }, 'worker error'));
+const storage = createStorage({
+  endpoint: env.S3_ENDPOINT,
+  region: env.S3_REGION,
+  bucket: env.S3_BUCKET,
+  accessKeyId: env.S3_ACCESS_KEY_ID,
+  secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+});
+
+const workers = [
+  new Worker(QUEUES.system, createSystemProcessor(logger), { connection }),
+  new Worker(QUEUES.import, createImportProcessor({ storage, logger }), { connection }),
+];
+for (const worker of workers) {
+  worker.on('failed', (job, err) => logger.error({ jobId: job?.id, err }, 'job failed'));
+  worker.on('error', (err) => logger.error({ err }, 'worker error'));
+}
 logger.info('worker started');
 
 let shuttingDown = false;
@@ -38,7 +53,7 @@ async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'shutting down');
-  await worker.close();
+  await Promise.all(workers.map((w) => w.close()));
   await systemQueue.close();
   await connection.quit();
   process.exit(0);

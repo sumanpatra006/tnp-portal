@@ -72,7 +72,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const send = async (token?: string) => {
     const headers = new Headers(init.headers);
-    if (init.body !== undefined && !headers.has('content-type')) {
+    // A FormData body sets its own multipart content type, boundary included.
+    if (
+      init.body !== undefined &&
+      !(init.body instanceof FormData) &&
+      !headers.has('content-type')
+    ) {
       headers.set('content-type', 'application/json');
     }
     if (token) headers.set('x-csrf-token', token);

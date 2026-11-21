@@ -44,6 +44,7 @@ model Institution {
   users            User[]
   departments      Department[]
   studentAllowlist StudentAllowlist[]
+  importJobs       ImportJob[]
 
   @@map("institutions")
 }
@@ -166,6 +167,42 @@ model StudentAllowlist {
   @@unique([institutionId, email])
   @@index([departmentId])
   @@map("student_allowlist")
+}
+
+enum ImportType {
+  STUDENT_ALLOWLIST
+}
+
+enum ImportStatus {
+  UPLOADED
+  VALIDATING
+  PREVIEW_READY
+  IMPORTING
+  DONE
+  FAILED
+}
+
+/// A CSV upload: validated by the worker, previewed, then imported when T&P confirms.
+model ImportJob {
+  id             String       @id @default(cuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  type           ImportType
+  status         ImportStatus @default(UPLOADED)
+  fileKey        String
+  totalRows      Int?
+  validRows      Int?
+  errorRows      Int?
+  /// Every invalid row as CSV, when there are any.
+  errorReportKey String?
+  /// The first 50 errors: [{ row, field, message }].
+  errorPreview   Json?
+  createdById    String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([institutionId, createdAt])
+  @@map("import_jobs")
 }
 
 /// Append-only: rows are never updated or deleted.

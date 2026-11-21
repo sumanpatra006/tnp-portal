@@ -3,6 +3,8 @@ import { createConnections } from './config/connections.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createMailer } from './config/mailer.js';
+import { createImportQueue } from './config/queue.js';
+import { createStorage } from './config/storage.js';
 import { createTurnstile } from './config/turnstile.js';
 import { apiRoutes } from './routes.js';
 
@@ -11,6 +13,7 @@ const logger = createLogger(env.LOG_LEVEL, env.NODE_ENV === 'development');
 const isProduction = env.NODE_ENV === 'production';
 const connections = createConnections(env.REDIS_URL);
 await connections.connectRedis();
+const queues = createImportQueue(env.REDIS_URL);
 
 const app = createApp({
   logger,
@@ -25,6 +28,14 @@ const app = createApp({
     salesNotifyEmail: env.SALES_NOTIFY_EMAIL,
     webOrigin: env.WEB_ORIGIN,
     totpEncryptionKey: env.TOTP_ENCRYPTION_KEY,
+    storage: createStorage({
+      endpoint: env.S3_ENDPOINT,
+      region: env.S3_REGION,
+      bucket: env.S3_BUCKET,
+      accessKeyId: env.S3_ACCESS_KEY_ID,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    }),
+    importQueue: queues.importQueue,
     logger,
     jwt: {
       privateKey: env.JWT_PRIVATE_KEY,
@@ -50,7 +61,7 @@ function shutdown(signal: string) {
   }, 10_000);
   force.unref();
   server.close(() => {
-    void connections.close().then(() => process.exit(0));
+    void Promise.allSettled([connections.close(), queues.close()]).then(() => process.exit(0));
   });
 }
 

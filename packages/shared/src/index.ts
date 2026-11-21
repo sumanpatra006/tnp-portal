@@ -4,6 +4,7 @@ export * from './queues.js';
 export * from './schemas/audit.js';
 export * from './schemas/auth.js';
 export * from './schemas/common.js';
+export * from './schemas/imports.js';
 export * from './schemas/institution.js';
 export * from './schemas/lead.js';
 export * from './schemas/password.js';

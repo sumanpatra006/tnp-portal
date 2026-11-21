@@ -1,7 +1,7 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
 import { createTestTenant, dropTenants } from '@tnp/db/testing';
-import { requiresTwoFactor } from '@tnp/shared';
+import { requiresTwoFactor, type ImportJobPayload } from '@tnp/shared';
 import type { Express } from 'express';
 import { generate, generateSecret } from 'otplib';
 import { Redis } from 'ioredis';
@@ -34,6 +34,10 @@ export function createTestApp() {
   const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const mails: Mail[] = [];
   const logger = pino({ level: 'silent' });
+  /** Stored objects by key, instead of S3. */
+  const files = new Map<string, Buffer>();
+  /** Jobs added to the import queue; a repeated job id is ignored, as BullMQ does. */
+  const queued: { name: string; payload: ImportJobPayload; jobId: string }[] = [];
 
   const app = createApp({
     logger,
@@ -51,6 +55,19 @@ export function createTestApp() {
       },
       turnstile: { verify: (token) => Promise.resolve(token === TURNSTILE_PASS) },
       salesNotifyEmail: SALES_EMAIL,
+      storage: {
+        put: (key, body) => {
+          files.set(key, body);
+          return Promise.resolve();
+        },
+        downloadUrl: (key) => Promise.resolve(`https://storage.test/${key}?signed`),
+      },
+      importQueue: {
+        add: (name, payload, jobId) => {
+          if (!queued.some((j) => j.jobId === jobId)) queued.push({ name, payload, jobId });
+          return Promise.resolve();
+        },
+      },
       webOrigin: WEB_ORIGIN,
       totpEncryptionKey: TOTP_KEY,
       logger,
@@ -73,7 +90,7 @@ export function createTestApp() {
     return undefined;
   };
 
-  return { app, mails, mailTo };
+  return { app, mails, mailTo, files, queued };
 }
 
 /** The token from the link in a mail body. */
@@ -113,6 +130,19 @@ export class Browser {
       .set('Cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '))
       .set('X-CSRF-Token', this.cookies.get('csrf_token') ?? '');
     const res = await (body ? req.send(body) : req);
+    this.keep(res);
+    return res;
+  }
+
+  /** A multipart POST with one file, as a browser form upload sends it. */
+  async upload(path: string, file: { field?: string; body: Buffer; name: string; type: string }) {
+    if (!this.cookies.has('csrf_token')) await this.send('get', '/api/v1/auth/csrf');
+    const res = await request(this.target)
+      .post(path)
+      .set('X-Forwarded-For', this.ip)
+      .set('Cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '))
+      .set('X-CSRF-Token', this.cookies.get('csrf_token') ?? '')
+      .attach(file.field ?? 'file', file.body, { filename: file.name, contentType: file.type });
     this.keep(res);
     return res;
   }
