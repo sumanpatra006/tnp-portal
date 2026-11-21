@@ -1,7 +1,12 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
 import { createTestTenant, dropTenants } from '@tnp/db/testing';
-import { requiresTwoFactor, type BillingJobPayload, type ImportJobPayload } from '@tnp/shared';
+import {
+  requiresTwoFactor,
+  type BillingJobPayload,
+  type FileJobPayload,
+  type ImportJobPayload,
+} from '@tnp/shared';
 import type { Express } from 'express';
 import { generate, generateSecret } from 'otplib';
 import { Redis } from 'ioredis';
@@ -40,6 +45,7 @@ export function createTestApp() {
   /** Jobs added to the import queue; a repeated job id is ignored, as BullMQ does. */
   const queued: { name: string; payload: ImportJobPayload; jobId: string }[] = [];
   const billingJobs: { name: string; payload: BillingJobPayload; jobId: string }[] = [];
+  const fileJobs: { name: string; payload: FileJobPayload; jobId: string }[] = [];
   /** Razorpay subscriptions created by checkout, instead of calling Razorpay. */
   const razorpaySubscriptions: { planId: string; notes: Record<string, string> }[] = [];
 
@@ -65,6 +71,8 @@ export function createTestApp() {
           return Promise.resolve();
         },
         downloadUrl: (key) => Promise.resolve(`https://storage.test/${key}?signed`),
+        viewUrl: (key) => Promise.resolve(`https://storage.test/${key}?view`),
+        uploadUrl: (key) => Promise.resolve(`https://storage.test/${key}?put`),
       },
       importQueue: {
         add: (name, payload, jobId) => {
@@ -76,6 +84,12 @@ export function createTestApp() {
         add: (name, payload, jobId) => {
           if (!billingJobs.some((j) => j.jobId === jobId))
             billingJobs.push({ name, payload, jobId });
+          return Promise.resolve();
+        },
+      },
+      fileQueue: {
+        add: (name, payload, jobId) => {
+          if (!fileJobs.some((j) => j.jobId === jobId)) fileJobs.push({ name, payload, jobId });
           return Promise.resolve();
         },
       },
@@ -109,7 +123,7 @@ export function createTestApp() {
     return undefined;
   };
 
-  return { app, mails, mailTo, files, queued, billingJobs, razorpaySubscriptions };
+  return { app, mails, mailTo, files, queued, billingJobs, fileJobs, razorpaySubscriptions };
 }
 
 /** The token from the link in a mail body. */

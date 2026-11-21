@@ -9,8 +9,13 @@ const files = new Map<string, Buffer>();
 const process = createImportProcessor({
   storage: {
     get: (key) => Promise.resolve(files.get(key) ?? Buffer.alloc(0)),
+    getIfExists: (key) => Promise.resolve(files.get(key) ?? null),
     put: (key, body) => {
       files.set(key, body);
+      return Promise.resolve();
+    },
+    delete: (key) => {
+      files.delete(key);
       return Promise.resolve();
     },
   },

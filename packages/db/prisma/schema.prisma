@@ -59,6 +59,7 @@ model Institution {
   projects         Project[]
   certifications   Certification[]
   changeRequests   ChangeRequest[]
+  uploads          Upload[]
 
   @@map("institutions")
 }
@@ -576,6 +577,40 @@ model ImportJob {
 
   @@index([institutionId, createdAt])
   @@map("import_jobs")
+}
+
+enum UploadPurpose {
+  STUDENT_DOCUMENT
+  PROFILE_PHOTO
+}
+
+enum UploadStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+/// A file put straight into storage through a pre-signed URL; usable once the worker has checked it.
+model Upload {
+  /// Also the last part of storageKey.
+  id            String        @id
+  institutionId String
+  institution   Institution   @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  /// {institutionId}/{purpose}/{id}
+  storageKey    String        @unique
+  purpose       UploadPurpose
+  fileName      String
+  /// As declared by the client; the worker checks it against the file's first bytes.
+  mimeType      String
+  sizeBytes     Int
+  status        UploadStatus  @default(PENDING)
+  failureReason String?
+  createdById   String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([institutionId, createdById])
+  @@map("uploads")
 }
 
 /// Append-only: rows are never updated or deleted.

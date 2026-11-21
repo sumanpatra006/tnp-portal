@@ -5,6 +5,7 @@ import { pino } from 'pino';
 import { loadEnv } from './env.js';
 import { createMailer } from './mailer.js';
 import { createBillingProcessor } from './processors/billing.js';
+import { createFileProcessor } from './processors/files.js';
 import { createImportProcessor } from './processors/import.js';
 import { createStorage } from './storage.js';
 import {
@@ -38,6 +39,7 @@ const storage = createStorage({
   bucket: env.S3_BUCKET,
   accessKeyId: env.S3_ACCESS_KEY_ID,
   secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+  forcePathStyle: env.S3_FORCE_PATH_STYLE,
 });
 
 const billingQueue = new Queue(QUEUES.billing, { connection });
@@ -52,6 +54,7 @@ const mailer = createMailer(env.SMTP_URL, env.MAIL_FROM, logger);
 const workers = [
   new Worker(QUEUES.system, createSystemProcessor(logger), { connection }),
   new Worker(QUEUES.import, createImportProcessor({ storage, logger }), { connection }),
+  new Worker(QUEUES.pdf, createFileProcessor({ storage, logger }), { connection }),
   new Worker(
     QUEUES.billing,
     createBillingProcessor({ mailer, logger, webOrigin: env.WEB_ORIGIN }),

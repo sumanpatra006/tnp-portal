@@ -1,4 +1,9 @@
-import { QUEUES, type BillingJobPayload, type ImportJobPayload } from '@tnp/shared';
+import {
+  QUEUES,
+  type BillingJobPayload,
+  type FileJobPayload,
+  type ImportJobPayload,
+} from '@tnp/shared';
 import { Queue } from 'bullmq';
 
 export type JobQueue<P> = {
@@ -7,6 +12,7 @@ export type JobQueue<P> = {
 };
 export type ImportQueue = JobQueue<ImportJobPayload>;
 export type BillingQueue = JobQueue<BillingJobPayload>;
+export type FileQueue = JobQueue<FileJobPayload>;
 
 const RETRY = { attempts: 5, backoff: { type: 'exponential', delay: 5_000 } } as const;
 
@@ -38,9 +44,11 @@ export function createQueues(redisUrl: string) {
   };
   const imports = open<ImportJobPayload>(QUEUES.import);
   const billing = open<BillingJobPayload>(QUEUES.billing);
+  const files = open<FileJobPayload>(QUEUES.pdf);
   return {
     importQueue: imports.jobs,
     billingQueue: billing.jobs,
-    close: () => Promise.all([imports.close(), billing.close()]),
+    fileQueue: files.jobs,
+    close: () => Promise.all([imports.close(), billing.close(), files.close()]),
   };
 }

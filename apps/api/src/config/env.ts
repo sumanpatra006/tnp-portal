@@ -43,6 +43,11 @@ const envSchema = z
     S3_BUCKET: z.string().min(3),
     S3_ACCESS_KEY_ID: z.string().min(1),
     S3_SECRET_ACCESS_KEY: z.string().min(1),
+    /** Bucket in the path instead of the host name. Defaults to on when S3_ENDPOINT is set. */
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
     /** Razorpay (test mode for now). Unset: billing is off and every webhook is refused. */
     RAZORPAY_KEY_ID: z.string().min(1).optional(),
     RAZORPAY_KEY_SECRET: z.string().min(1).optional(),

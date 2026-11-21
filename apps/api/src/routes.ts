@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import type { Logger } from 'pino';
 import type { Mailer } from './config/mailer.js';
-import type { BillingQueue, ImportQueue } from './config/queue.js';
+import type { BillingQueue, FileQueue, ImportQueue } from './config/queue.js';
 import type { Razorpay } from './config/razorpay.js';
 import type { Storage } from './config/storage.js';
+import { createFilesModule } from './modules/files/index.js';
 import { createImportsModule } from './modules/imports/index.js';
 import type { Turnstile } from './config/turnstile.js';
 import type { SendCommand } from './middleware/rateLimit.js';
@@ -27,6 +28,7 @@ export type ApiDeps = {
   storage: Storage;
   importQueue: ImportQueue;
   billingQueue: BillingQueue;
+  fileQueue: FileQueue;
   razorpay: Razorpay;
   webOrigin: string;
   logger: Logger;
@@ -44,6 +46,7 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/users', createUsersModule({ ...auth, audit }).router);
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);
   router.use('/imports', createImportsModule({ ...deps, ...auth, audit }).router);
+  router.use('/files', createFilesModule({ ...deps, ...auth }).router);
   router.use('/public/leads', createLeadsModule(deps).router);
   const institutions = createInstitutionsModule({ ...deps, ...auth, audit });
   router.use('/public/institutions', institutions.publicRouter);
