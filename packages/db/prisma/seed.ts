@@ -27,7 +27,14 @@ async function main() {
     const institution = await prisma.institution.upsert({
       where: { slug },
       update: {},
-      create: { name, slug },
+      // Seeded colleges are set up already, so their admins skip the setup wizard.
+      create: {
+        name,
+        slug,
+        onboardingStep: 6,
+        onboardingCompletedAt: new Date(),
+        policy: { create: {} },
+      },
     });
 
     for (const role of TENANT_ROLES) {

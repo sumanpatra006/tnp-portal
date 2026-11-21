@@ -37,9 +37,10 @@ export function apiRoutes(deps: ApiDeps): Router {
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);
   router.use('/imports', createImportsModule({ ...deps, ...auth, audit }).router);
   router.use('/public/leads', createLeadsModule(deps).router);
-  router.use(
-    '/public/institutions',
-    createInstitutionsModule({ ...deps, account: auth.account }).publicRouter,
-  );
+  const institutions = createInstitutionsModule({ ...deps, ...auth, audit });
+  router.use('/public/institutions', institutions.publicRouter);
+  router.use('/institution', institutions.institution);
+  router.use('/departments', institutions.departments);
+  router.use('/policy', institutions.policy);
   return router;
 }

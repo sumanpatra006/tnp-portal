@@ -8,6 +8,15 @@ export type SessionState =
   /** No usable access token; the refresh cookie may still restore the session. */
   | { status: 'expired' };
 
+/** Server components: GET from the API as the signed-in user; undefined on any error. */
+export async function serverGet<T>(path: string): Promise<T | undefined> {
+  const res = await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, {
+    headers: { cookie: (await cookies()).toString() },
+    cache: 'no-store',
+  });
+  return res.ok ? ((await res.json()) as T) : undefined;
+}
+
 /** Server components: the signed-in user, read from the API with the request's cookies. */
 export async function readSession(): Promise<SessionState> {
   const res = await fetch(`${env.NEXT_PUBLIC_API_URL}/auth/me`, {

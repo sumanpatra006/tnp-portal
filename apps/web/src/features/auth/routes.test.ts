@@ -41,6 +41,10 @@ describe('canEnter', () => {
     ['RECRUITER', '/recruiterx', false],
     ['SUPER_ADMIN', '/platform', true],
     ['SUPER_ADMIN', '/student', false],
+    ['COLLEGE_ADMIN', '/onboarding', true],
+    ['TNP_OFFICER', '/onboarding', false],
+    ['STUDENT', '/onboarding', false],
+    ['SUPER_ADMIN', '/onboarding', false],
   ] as const)('%s at %s → %s', (role, path, expected) => {
     expect(canEnter(role, path)).toBe(expected);
   });

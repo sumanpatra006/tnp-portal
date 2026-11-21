@@ -55,5 +55,12 @@ export async function middleware(req: NextRequest) {
 export const config = {
   // Node.js, not Edge: the key is read from the server's environment at run time.
   runtime: 'nodejs',
-  matcher: ['/student/:path*', '/tnp/:path*', '/recruiter/:path*', '/platform/:path*'],
+  // `/onboarding` alone: its `/onboarding/start` sign-up page is public.
+  matcher: [
+    '/student/:path*',
+    '/tnp/:path*',
+    '/recruiter/:path*',
+    '/platform/:path*',
+    '/onboarding',
+  ],
 };

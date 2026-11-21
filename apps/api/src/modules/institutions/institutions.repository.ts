@@ -21,7 +21,10 @@ export function createInstitutionsRepository(db: PrismaClient) {
     ) {
       try {
         return await db.$transaction(async (tx) => {
-          const created = await tx.institution.create({ data: institution });
+          // With the default placement policy, which the setup wizard lets the admin change.
+          const created = await tx.institution.create({
+            data: { ...institution, policy: { create: {} } },
+          });
           const user = await tx.user.create({
             data: { ...admin, institutionId: created.id, role: 'COLLEGE_ADMIN', status: 'ACTIVE' },
             select: { id: true, email: true },

@@ -70,6 +70,11 @@ describe('POST /public/institutions', () => {
       }),
     ).toBe(1);
 
+    expect(
+      await unscopedPrisma.placementPolicy.findUnique({ where: { institutionId: institution.id } }),
+    ).toMatchObject({ maxOffers: 1, blockAfterAccept: true, allowUpgrade: true });
+    expect(institution.onboardingCompletedAt).toBeNull();
+
     // Signing in before verifying is refused, and sends a fresh link.
     const browser = new Browser(app);
     const early = await browser.login(body.email, body.slug);

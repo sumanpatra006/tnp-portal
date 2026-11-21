@@ -119,7 +119,7 @@ export class Browser {
     }
   }
 
-  async send(method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object) {
+  async send(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, body?: object) {
     if (method !== 'get' && !this.cookies.has('csrf_token')) {
       await this.send('get', '/api/v1/auth/csrf');
     }

@@ -190,11 +190,18 @@ function Preview({ job, onRestart }: { job: ImportJobDto; onRestart: () => void 
 export function StudentImport() {
   const router = useRouter();
   const pathname = usePathname();
-  const id = useSearchParams().get('id');
+  const params = useSearchParams();
+  const id = params.get('id');
   const job = useImport(id);
   const upload = useUploadImport();
-  const show = (next: string | null) =>
-    router.replace(next ? `${pathname}?id=${encodeURIComponent(next)}` : pathname);
+  // Other query params (the setup wizard's step) stay as they are.
+  const show = (next: string | null) => {
+    const query = new URLSearchParams(params);
+    if (next) query.set('id', next);
+    else query.delete('id');
+    const search = query.toString();
+    router.replace(search ? `${pathname}?${search}` : pathname);
+  };
 
   if (!id) {
     return (

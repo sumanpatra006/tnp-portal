@@ -1,5 +1,10 @@
 import { unscopedPrisma } from '@tnp/db';
+import type { RequestHandler } from 'express';
 import { ipKeyGenerator } from 'express-rate-limit';
+import type { AuditService } from '../audit/index.js';
+import { createSettingsController } from './settings.controller.js';
+import { settingsRoutes } from './settings.routes.js';
+import { createSettingsService } from './settings.service.js';
 import type { Turnstile } from '../../config/turnstile.js';
 import { createRateLimiters, type SendCommand } from '../../middleware/rateLimit.js';
 import type { AccountService } from '../auth/account.service.js';
@@ -15,6 +20,8 @@ export function createInstitutionsModule(deps: {
   sendCommand: SendCommand;
   turnstile: Turnstile;
   account: AccountService;
+  audit: AuditService;
+  authenticate: RequestHandler;
 }) {
   const { rateLimit } = createRateLimiters(deps.sendCommand);
   const limiter = rateLimit('signup', {
@@ -29,5 +36,9 @@ export function createInstitutionsModule(deps: {
     passwords: passwordService,
   });
   const controller = createInstitutionsController(service);
-  return { publicRouter: publicInstitutionsRoutes(controller, limiter) };
+  const settings = createSettingsController(createSettingsService({ audit: deps.audit }));
+  return {
+    publicRouter: publicInstitutionsRoutes(controller, limiter),
+    ...settingsRoutes(settings, deps.authenticate),
+  };
 }
