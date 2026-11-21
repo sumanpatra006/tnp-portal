@@ -27,6 +27,24 @@ test('the mobile menu opens and lists the site pages', async ({ page }) => {
   await expect(menu.getByRole('link', { name: 'Start free trial' })).toBeVisible();
 });
 
+test('the home page walks the gates in order, each sample labelled', async ({ page }) => {
+  await page.goto('/');
+  const headings = page.getByRole('main').getByRole('heading', { level: 2 });
+  await expect(headings).toHaveText([
+    'Verify each document once',
+    'Show every student the reason',
+    'Run every round in one list',
+    'Close offers by your policy',
+    'Report the season as it runs',
+    'Run your next placement season here.',
+  ]);
+  const samples = page.locator('section figure');
+  await expect(samples).toHaveCount(6);
+  for (const sample of await samples.all()) {
+    await expect(sample.locator('figcaption')).toHaveText(/^Sample data/);
+  }
+});
+
 test('the Open Graph image, sitemap and robots.txt are served', async ({ request }) => {
   const image = await request.get('/opengraph-image');
   expect(image.headers()['content-type']).toBe('image/png');
