@@ -3,6 +3,7 @@ import { createConnections } from './config/connections.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createMailer } from './config/mailer.js';
+import { createTurnstile } from './config/turnstile.js';
 import { apiRoutes } from './routes.js';
 
 const env = loadEnv();
@@ -20,6 +21,8 @@ const app = createApp({
     isProduction,
     sendCommand: connections.sendCommand,
     mailer: createMailer(env.SMTP_URL, env.MAIL_FROM, logger),
+    turnstile: createTurnstile(env.TURNSTILE_SECRET),
+    salesNotifyEmail: env.SALES_NOTIFY_EMAIL,
     webOrigin: env.WEB_ORIGIN,
     totpEncryptionKey: env.TOTP_ENCRYPTION_KEY,
     logger,

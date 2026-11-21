@@ -18,6 +18,9 @@ import { apiRoutes } from '../routes.js';
 
 export const PASSWORD = 'correct horse battery staple';
 export const WEB_ORIGIN = 'http://localhost:3000';
+/** The only Turnstile token the test app accepts. */
+export const TURNSTILE_PASS = 'turnstile-pass';
+export const SALES_EMAIL = 'sales@example.test';
 /** The app under test encrypts TOTP secrets with this key, so tests can seed 2FA users. */
 const TOTP_KEY = randomBytes(32);
 /** Raw TOTP secrets of users made with `twoFactor: true`, by user id. */
@@ -45,6 +48,8 @@ export function createTestApp() {
           return Promise.resolve();
         },
       },
+      turnstile: { verify: (token) => Promise.resolve(token === TURNSTILE_PASS) },
+      salesNotifyEmail: SALES_EMAIL,
       webOrigin: WEB_ORIGIN,
       totpEncryptionKey: TOTP_KEY,
       logger,

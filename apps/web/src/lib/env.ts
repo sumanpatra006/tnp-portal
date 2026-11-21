@@ -7,11 +7,14 @@ const parsed = z
     // The public origin, for canonical URLs, the sitemap and Open Graph links.
     NEXT_PUBLIC_SITE_URL: z.url().default('http://localhost:3000'),
     NEXT_PUBLIC_SHOWCASE: z.enum(['true', 'false']).default('false'),
+    // Cloudflare's always-pass test key; the API refuses its matching test secret in production.
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).default('1x00000000000000000000AA'),
   })
   .safeParse({
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_SHOWCASE: process.env.NEXT_PUBLIC_SHOWCASE,
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
   });
 
 if (!parsed.success) {

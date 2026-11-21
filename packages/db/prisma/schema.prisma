@@ -184,3 +184,27 @@ model AuditLog {
   @@index([institutionId, createdAt])
   @@map("audit_logs")
 }
+
+enum LeadRole {
+  TNP
+  MANAGEMENT
+  FACULTY
+  OTHER
+}
+
+/// A demo request from the public website. Platform-level: it belongs to no institution.
+model Lead {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  collegeName String
+  role        LeadRole
+  message     String?
+  /// The page the request came from, e.g. contact.
+  source      String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("leads")
+}

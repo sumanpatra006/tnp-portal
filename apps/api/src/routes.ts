@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import type { Logger } from 'pino';
 import type { Mailer } from './config/mailer.js';
+import type { Turnstile } from './config/turnstile.js';
 import type { SendCommand } from './middleware/rateLimit.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import { createLeadsModule } from './modules/leads/index.js';
 import { createUsersModule } from './modules/users/index.js';
 import type { TokenConfig } from './modules/auth/token.service.js';
 
@@ -13,6 +15,8 @@ export type ApiDeps = {
   totpEncryptionKey: Buffer;
   sendCommand: SendCommand;
   mailer: Mailer;
+  turnstile: Turnstile;
+  salesNotifyEmail: string;
   webOrigin: string;
   logger: Logger;
 };
@@ -25,5 +29,6 @@ export function apiRoutes(deps: ApiDeps): Router {
   router.use('/auth', auth.router);
   router.use('/users', createUsersModule({ ...auth, audit }).router);
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);
+  router.use('/public/leads', createLeadsModule(deps).router);
   return router;
 }
