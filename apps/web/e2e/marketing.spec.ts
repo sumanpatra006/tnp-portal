@@ -45,6 +45,23 @@ test('the home page walks the gates in order, each sample labelled', async ({ pa
   }
 });
 
+for (const path of ['/pricing', '/security', '/about', '/contact']) {
+  test(`${path} renders with its own canonical URL`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      new RegExp(`${path}$`),
+    );
+  });
+}
+
+test('pricing shows no invented price', async ({ page }) => {
+  await page.goto('/pricing');
+  await expect(page.getByText('Contact us', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText('₹');
+});
+
 test('the Open Graph image, sitemap and robots.txt are served', async ({ request }) => {
   const image = await request.get('/opengraph-image');
   expect(image.headers()['content-type']).toBe('image/png');

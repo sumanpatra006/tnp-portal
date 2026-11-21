@@ -5,8 +5,8 @@ import { LEGAL_NAV, LOGIN_HREF, PRIMARY_NAV, TRIAL_HREF, type NavLink } from '..
 import { BrandMark } from './brand-mark';
 
 const COLUMNS: { title: string; links: NavLink[] }[] = [
-  { title: 'Product', links: PRIMARY_NAV.slice(0, 3) },
-  { title: 'Company', links: PRIMARY_NAV.slice(3) },
+  { title: 'Product', links: PRIMARY_NAV.slice(0, 2) },
+  { title: 'Company', links: PRIMARY_NAV.slice(2) },
   {
     title: 'Account',
     links: [

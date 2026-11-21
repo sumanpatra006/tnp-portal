@@ -1,7 +1,6 @@
 export type NavLink = { href: string; label: string };
 
 export const PRIMARY_NAV: NavLink[] = [
-  { href: '/product', label: 'Product' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/security', label: 'Security' },
   { href: '/about', label: 'About' },

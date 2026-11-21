@@ -14,43 +14,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Section as Gate, Sheet } from './section';
 
 const SAMPLE = 'Sample data: Batch of 2026, Demo College';
-
-const GROUNDS = {
-  navy: 'dark bg-surface',
-  cream: 'bg-surface-raised',
-  white: 'bg-surface',
-} as const;
-
-function Gate({
-  ground,
-  labelledBy,
-  className,
-  children,
-}: {
-  ground: keyof typeof GROUNDS;
-  labelledBy: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    // The rule separates neighbours that share a ground in dark mode.
-    <section
-      aria-labelledby={labelledBy}
-      className={cn(GROUNDS[ground], 'border-t border-line text-ink')}
-    >
-      <div
-        className={cn(
-          'mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:py-32',
-          className,
-        )}
-      >
-        {children}
-      </div>
-    </section>
-  );
-}
 
 /** The gate's stole beside the heading: the stage the procession has reached here. */
 function GateCopy({
@@ -85,12 +51,6 @@ function Sample({ className, children }: { className?: string; children: ReactNo
       {children}
       <figcaption className="type-body-dense text-ink-muted">{SAMPLE}</figcaption>
     </figure>
-  );
-}
-
-function Sheet({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={cn('rounded-sheet border border-line bg-surface', className)}>{children}</div>
   );
 }
 
