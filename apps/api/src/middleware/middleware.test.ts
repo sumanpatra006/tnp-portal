@@ -1,5 +1,4 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { unscopedPrisma } from '@tnp/db';
 import { createTestTenant, dropTenants } from '@tnp/db/testing';
 import cookieParser from 'cookie-parser';
 import express, { type RequestHandler } from 'express';
@@ -90,11 +89,12 @@ describe('tenantContext', () => {
   });
 
   it('gives the platform admin an unscoped client on platform routes only', async () => {
-    const total = await unscopedPrisma.institution.count();
     const platform = await request(seen('/api/v1/platform/institutions'))
       .get('/api/v1/platform/institutions?x=1')
       .set('Cookie', access('SUPER_ADMIN', null));
-    expect(platform.body).toEqual({ institutions: total });
+    // A scoped client sees exactly one; other test files add and drop colleges meanwhile, so the
+    // exact total is not stable.
+    expect((platform.body as { institutions: number }).institutions).toBeGreaterThan(1);
 
     const elsewhere = await request(seen('/api/v1/drives'))
       .get('/api/v1/drives')

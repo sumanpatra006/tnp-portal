@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import type { Logger } from 'pino';
 import type { Mailer } from './config/mailer.js';
-import type { ImportQueue } from './config/queue.js';
+import type { BillingQueue, ImportQueue } from './config/queue.js';
+import type { Razorpay } from './config/razorpay.js';
 import type { Storage } from './config/storage.js';
 import { createImportsModule } from './modules/imports/index.js';
 import type { Turnstile } from './config/turnstile.js';
@@ -24,15 +25,17 @@ export type ApiDeps = {
   salesNotifyEmail: string;
   storage: Storage;
   importQueue: ImportQueue;
+  billingQueue: BillingQueue;
+  razorpay: Razorpay;
   webOrigin: string;
   logger: Logger;
 };
 
 // Feature module routers are mounted here under /api/v1 as they are built.
-export function apiRoutes(deps: ApiDeps): Router {
+export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   const audit = createAuditService();
   const auth = createAuthModule({ ...deps, audit });
-  const billing = createBillingModule(auth);
+  const billing = createBillingModule({ ...deps, ...auth, audit });
   const router = Router();
   // Before every module: a read-only institution can change nothing.
   router.use(billing.readOnlyGuard);
@@ -46,5 +49,6 @@ export function apiRoutes(deps: ApiDeps): Router {
   router.use('/institution', institutions.institution);
   router.use('/departments', institutions.departments);
   router.use('/policy', institutions.policy);
-  return router;
+  router.use('/billing', billing.router);
+  return { api: router, webhooks: billing.webhooks };
 }

@@ -3,7 +3,8 @@ import { createConnections } from './config/connections.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createMailer } from './config/mailer.js';
-import { createImportQueue } from './config/queue.js';
+import { createQueues } from './config/queue.js';
+import { createRazorpay } from './config/razorpay.js';
 import { createStorage } from './config/storage.js';
 import { createTurnstile } from './config/turnstile.js';
 import { apiRoutes } from './routes.js';
@@ -13,14 +14,14 @@ const logger = createLogger(env.LOG_LEVEL, env.NODE_ENV === 'development');
 const isProduction = env.NODE_ENV === 'production';
 const connections = createConnections(env.REDIS_URL);
 await connections.connectRedis();
-const queues = createImportQueue(env.REDIS_URL);
+const queues = createQueues(env.REDIS_URL);
 
 const app = createApp({
   logger,
   webOrigin: env.WEB_ORIGIN,
   isProduction,
   healthChecks: { postgres: connections.checkDb, redis: connections.checkRedis },
-  api: apiRoutes({
+  ...apiRoutes({
     isProduction,
     sendCommand: connections.sendCommand,
     mailer: createMailer(env.SMTP_URL, env.MAIL_FROM, logger),
@@ -36,6 +37,8 @@ const app = createApp({
       secretAccessKey: env.S3_SECRET_ACCESS_KEY,
     }),
     importQueue: queues.importQueue,
+    billingQueue: queues.billingQueue,
+    razorpay: createRazorpay(env),
     logger,
     jwt: {
       privateKey: env.JWT_PRIVATE_KEY,

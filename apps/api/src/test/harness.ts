@@ -1,7 +1,7 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
 import { createTestTenant, dropTenants } from '@tnp/db/testing';
-import { requiresTwoFactor, type ImportJobPayload } from '@tnp/shared';
+import { requiresTwoFactor, type BillingJobPayload, type ImportJobPayload } from '@tnp/shared';
 import type { Express } from 'express';
 import { generate, generateSecret } from 'otplib';
 import { Redis } from 'ioredis';
@@ -22,6 +22,7 @@ export const WEB_ORIGIN = 'http://localhost:3000';
 /** The only Turnstile token the test app accepts. */
 export const TURNSTILE_PASS = 'turnstile-pass';
 export const SALES_EMAIL = 'sales@example.test';
+export const RAZORPAY_WEBHOOK_SECRET = 'test-webhook-secret-0123456789';
 /** The app under test encrypts TOTP secrets with this key, so tests can seed 2FA users. */
 const TOTP_KEY = randomBytes(32);
 /** Raw TOTP secrets of users made with `twoFactor: true`, by user id. */
@@ -38,13 +39,16 @@ export function createTestApp() {
   const files = new Map<string, Buffer>();
   /** Jobs added to the import queue; a repeated job id is ignored, as BullMQ does. */
   const queued: { name: string; payload: ImportJobPayload; jobId: string }[] = [];
+  const billingJobs: { name: string; payload: BillingJobPayload; jobId: string }[] = [];
+  /** Razorpay subscriptions created by checkout, instead of calling Razorpay. */
+  const razorpaySubscriptions: { planId: string; notes: Record<string, string> }[] = [];
 
   const app = createApp({
     logger,
     webOrigin: WEB_ORIGIN,
     isProduction: false,
     healthChecks: { postgres: () => Promise.resolve(), redis: () => Promise.resolve() },
-    api: apiRoutes({
+    ...apiRoutes({
       isProduction: false,
       sendCommand: (command, ...args) => redis.call(command, ...args) as Promise<RedisReply>,
       mailer: {
@@ -66,6 +70,21 @@ export function createTestApp() {
         add: (name, payload, jobId) => {
           if (!queued.some((j) => j.jobId === jobId)) queued.push({ name, payload, jobId });
           return Promise.resolve();
+        },
+      },
+      billingQueue: {
+        add: (name, payload, jobId) => {
+          if (!billingJobs.some((j) => j.jobId === jobId))
+            billingJobs.push({ name, payload, jobId });
+          return Promise.resolve();
+        },
+      },
+      razorpay: {
+        webhookSecret: RAZORPAY_WEBHOOK_SECRET,
+        createSubscription: (planId, notes) => {
+          razorpaySubscriptions.push({ planId, notes });
+          const id = `sub_test${razorpaySubscriptions.length}${Date.now()}`;
+          return Promise.resolve({ id, shortUrl: `https://rzp.io/i/${id}` });
         },
       },
       webOrigin: WEB_ORIGIN,
@@ -90,7 +109,7 @@ export function createTestApp() {
     return undefined;
   };
 
-  return { app, mails, mailTo, files, queued };
+  return { app, mails, mailTo, files, queued, billingJobs, razorpaySubscriptions };
 }
 
 /** The token from the link in a mail body. */

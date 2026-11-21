@@ -43,8 +43,22 @@ const envSchema = z
     S3_BUCKET: z.string().min(3),
     S3_ACCESS_KEY_ID: z.string().min(1),
     S3_SECRET_ACCESS_KEY: z.string().min(1),
+    /** Razorpay (test mode for now). Unset: billing is off and every webhook is refused. */
+    RAZORPAY_KEY_ID: z.string().min(1).optional(),
+    RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().min(16).optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production') {
+      for (const key of [
+        'RAZORPAY_KEY_ID',
+        'RAZORPAY_KEY_SECRET',
+        'RAZORPAY_WEBHOOK_SECRET',
+      ] as const) {
+        if (!env[key])
+          ctx.addIssue({ code: 'custom', path: [key], message: 'required in production' });
+      }
+    }
     if (env.NODE_ENV === 'production' && env.TURNSTILE_SECRET === TURNSTILE_TEST_SECRET) {
       ctx.addIssue({
         code: 'custom',

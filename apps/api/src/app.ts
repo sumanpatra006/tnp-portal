@@ -21,6 +21,8 @@ export interface AppDeps {
   healthChecks: HealthChecks;
   /** Mounted at /api/v1 behind CSRF protection. */
   api: Router;
+  /** Mounted at /api/v1/webhooks before the JSON parser and CSRF: each verifies its own signature. */
+  webhooks?: Router;
 }
 
 export function createApp({
@@ -29,6 +31,7 @@ export function createApp({
   isProduction,
   healthChecks,
   api,
+  webhooks,
 }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -46,6 +49,7 @@ export function createApp({
   );
   app.use(helmet());
   app.use(cors({ origin: webOrigin, credentials: true }));
+  if (webhooks) app.use('/api/v1/webhooks', webhooks);
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 

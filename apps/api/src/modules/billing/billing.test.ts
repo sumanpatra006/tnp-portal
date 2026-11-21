@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { errorHandler } from '../../middleware/errorHandler.js';
 import { Browser, createTestApp, errorCode, useColleges } from '../../test/harness.js';
 import { createBillingRepository } from './billing.repository.js';
-import { createBillingModule } from './index.js';
+import { createBillingService } from './billing.service.js';
+import { requireEntitlement } from './entitlements.middleware.js';
 
 const { app } = createTestApp();
 const { collegeA, collegeB, makeUser } = useColleges();
@@ -72,7 +73,14 @@ describe('read-only mode, for each subscription status', () => {
 
 describe('requireEntitlement', () => {
   const planCode = `test-${randomUUID()}`;
-  const billing = createBillingModule({ tokens: { verifyAccess: () => ({}) as never } });
+  const entitle = requireEntitlement(
+    createBillingService({
+      repo: createBillingRepository(),
+      razorpay: { webhookSecret: null, createSubscription: null },
+      queue: { add: () => Promise.resolve() },
+      audit: { log: () => Promise.resolve() },
+    }),
+  );
   const probe = (institutionId: string) => {
     const a = express();
     a.get(
@@ -81,7 +89,7 @@ describe('requireEntitlement', () => {
         req.user = { id: 'u', role: 'TNP_OFFICER', institutionId };
         next();
       },
-      billing.requireEntitlement('exports'),
+      entitle('exports'),
       (_req, res) => {
         res.json({ ok: true });
       },

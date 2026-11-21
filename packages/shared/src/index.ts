@@ -3,6 +3,7 @@ export * from './permissions.js';
 export * from './queues.js';
 export * from './schemas/audit.js';
 export * from './schemas/auth.js';
+export * from './schemas/billing.js';
 export * from './schemas/common.js';
 export * from './schemas/imports.js';
 export * from './schemas/institution.js';

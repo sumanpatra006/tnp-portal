@@ -184,6 +184,8 @@ model Plan {
   name          String
   /// { maxStudents, maxStaff, maxDrivesPerYear, features[] }; a null limit means no limit.
   limits        Json
+  /// The Razorpay plan (which holds the price); null until the plan can be bought.
+  providerPlanId String?       @unique
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -213,6 +215,8 @@ model Subscription {
   currentPeriodEnd       DateTime?
   /// The payment provider's id for this subscription, once one exists.
   providerSubscriptionId String?            @unique
+  /// When a payment first failed; the grace period runs from here.
+  pastDueAt              DateTime?
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
 
@@ -248,6 +252,23 @@ model Invoice {
   @@index([institutionId, issuedAt])
   @@index([subscriptionId])
   @@map("invoices")
+}
+
+/// Every verified payment-provider webhook, once: the unique event id makes a replay a no-op.
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  eventId     String
+  /// SHA-256 of the signed raw body. The event id header is not signed, so a captured delivery
+  /// resent under a new id is caught here.
+  bodyHash    String    @unique
+  type        String
+  payload     Json
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
 }
 
 /// One per institution: how many offers a student may hold, and the CTC tiers.

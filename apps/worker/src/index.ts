@@ -1,8 +1,10 @@
-import { QUEUES } from '@tnp/shared';
+import { BILLING_JOB_NAMES, QUEUES } from '@tnp/shared';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { loadEnv } from './env.js';
+import { createMailer } from './mailer.js';
+import { createBillingProcessor } from './processors/billing.js';
 import { createImportProcessor } from './processors/import.js';
 import { createStorage } from './storage.js';
 import {
@@ -38,9 +40,23 @@ const storage = createStorage({
   secretAccessKey: env.S3_SECRET_ACCESS_KEY,
 });
 
+const billingQueue = new Queue(QUEUES.billing, { connection });
+// Hourly, so a grace period ends within an hour of its last day.
+await billingQueue.upsertJobScheduler(
+  'dunning',
+  { every: 60 * 60_000 },
+  { name: BILLING_JOB_NAMES.dunning },
+);
+const mailer = createMailer(env.SMTP_URL, env.MAIL_FROM, logger);
+
 const workers = [
   new Worker(QUEUES.system, createSystemProcessor(logger), { connection }),
   new Worker(QUEUES.import, createImportProcessor({ storage, logger }), { connection }),
+  new Worker(
+    QUEUES.billing,
+    createBillingProcessor({ mailer, logger, webOrigin: env.WEB_ORIGIN }),
+    { connection },
+  ),
 ];
 for (const worker of workers) {
   worker.on('failed', (job, err) => logger.error({ jobId: job?.id, err }, 'job failed'));
@@ -54,7 +70,7 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   logger.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
-  await systemQueue.close();
+  await Promise.all([systemQueue.close(), billingQueue.close()]);
   await connection.quit();
   process.exit(0);
 }
