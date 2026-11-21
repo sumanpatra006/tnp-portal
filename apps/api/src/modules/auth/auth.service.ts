@@ -1,5 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { PERMISSIONS_VERSION, requiresTwoFactor, type LoginInput, type Role } from '@tnp/shared';
+import {
+  IMPERSONATION_MINUTES,
+  PERMISSIONS_VERSION,
+  requiresTwoFactor,
+  type LoginInput,
+  type Role,
+} from '@tnp/shared';
 import { AppError } from '../../utils/AppError.js';
 import type { AuditService } from '../audit/index.js';
 import { toAuthUser, toSession } from './auth.dto.js';
@@ -7,7 +13,7 @@ import type { AuthRepository } from './auth.repository.js';
 import type { passwordService } from './password.service.js';
 import { hashToken, type Device, type TokenService } from './token.service.js';
 
-type Actor = { id: string; institutionId: string | null };
+type Actor = { id: string; institutionId: string | null; imp?: string };
 type UserRow = {
   id: string;
   name: string;
@@ -74,6 +80,17 @@ export function createAuthService({
     return signIn(user, await tokens.issueRefresh(user.id, device));
   };
 
+  const refresh = async (raw: string | undefined, device: Device) => {
+    if (!raw) throw sessionEnded();
+    const rotated = await tokens.rotate(raw, device);
+    const user = await repo.findUser(rotated.institutionId, { id: rotated.userId });
+    if (!user || user.status === 'SUSPENDED') {
+      await tokens.revokeAll(rotated.userId);
+      throw sessionEnded();
+    }
+    return signIn(user, rotated);
+  };
+
   return {
     completeSignIn,
 
@@ -127,16 +144,7 @@ export function createAuthService({
       return completeSignIn(user, device);
     },
 
-    async refresh(raw: string | undefined, device: Device) {
-      if (!raw) throw sessionEnded();
-      const rotated = await tokens.rotate(raw, device);
-      const user = await repo.findUser(rotated.institutionId, { id: rotated.userId });
-      if (!user || user.status === 'SUSPENDED') {
-        await tokens.revokeAll(rotated.userId);
-        throw sessionEnded();
-      }
-      return signIn(user, rotated);
-    },
+    refresh,
 
     async logout(raw: string | undefined) {
       if (raw) await tokens.revoke(raw);
@@ -157,7 +165,59 @@ export function createAuthService({
     async me(actor: Actor) {
       const user = await repo.findUser(actor.institutionId, { id: actor.id });
       if (!user || user.status === 'SUSPENDED') throw sessionEnded();
-      return toAuthUser(user);
+      const admin = actor.imp ? await repo.findUser(null, { id: actor.imp }) : null;
+      return toAuthUser(user, admin?.name ?? null);
+    },
+
+    /**
+     * A super admin acts as a college user for support: a 30-minute access token with the admin's
+     * id in `imp` and no refresh token, so it cannot be renewed. Starting it is audited, and so is
+     * every request made with it (see authenticate).
+     */
+    async impersonate(admin: Actor, userId: string, ip: string | undefined) {
+      const [platformAdmin, target] = await Promise.all([
+        repo.findUser(null, { id: admin.id }),
+        repo.findUserById(userId),
+      ]);
+      if (!platformAdmin) throw sessionEnded();
+      if (!target?.institutionId || target.status !== 'ACTIVE') {
+        throw new AppError('NOT_FOUND', 404, 'No active college user with this id.');
+      }
+      await audit.log({
+        action: 'impersonation.start',
+        actorId: admin.id,
+        institutionId: target.institutionId,
+        entityType: 'User',
+        entityId: target.id,
+        ip,
+      });
+      return {
+        user: toAuthUser(target, platformAdmin.name),
+        access: tokens.signAccess(
+          {
+            sub: target.id,
+            iid: target.institutionId,
+            role: target.role,
+            permsV: PERMISSIONS_VERSION,
+            imp: admin.id,
+          },
+          IMPERSONATION_MINUTES * 60,
+        ),
+      };
+    },
+
+    /** Ends acting as a user: back to the admin's own session through their refresh cookie. */
+    async endImpersonation(actor: Actor, refreshRaw: string | undefined, device: Device) {
+      if (!actor.imp) throw new AppError('FORBIDDEN', 403, 'You are not acting as another user.');
+      await audit.log({
+        action: 'impersonation.end',
+        actorId: actor.imp,
+        institutionId: actor.institutionId,
+        entityType: 'User',
+        entityId: actor.id,
+        ip: device.ip,
+      });
+      return refresh(refreshRaw, device);
     },
 
     async sessions(actor: Actor, currentRaw: string | undefined) {

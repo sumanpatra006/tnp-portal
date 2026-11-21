@@ -18,6 +18,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { SECURITY_SETTINGS } from '@/features/auth/routes';
 import { send } from '@/lib/api';
+import { ImpersonationBanner } from './impersonation-banner';
 import { PORTAL_NAV, type Portal } from './portal-nav';
 
 type PortalShellProps = {
@@ -77,6 +78,7 @@ export function PortalShell({ portal, user, defaultCollapsed, children }: Portal
       defaultCollapsed={defaultCollapsed}
       userMenu={<AccountMenu user={user} />}
     >
+      {user.impersonatedBy && <ImpersonationBanner user={user} />}
       {children}
     </AppShell>
   );

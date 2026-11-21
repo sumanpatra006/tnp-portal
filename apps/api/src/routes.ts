@@ -12,6 +12,7 @@ import { createAuthModule } from './modules/auth/index.js';
 import { createBillingModule } from './modules/billing/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
+import { createPlatformModule } from './modules/platform/index.js';
 import { createUsersModule } from './modules/users/index.js';
 import type { TokenConfig } from './modules/auth/token.service.js';
 
@@ -50,5 +51,6 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/departments', institutions.departments);
   router.use('/policy', institutions.policy);
   router.use('/billing', billing.router);
+  router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   return { api: router, webhooks: billing.webhooks };
 }

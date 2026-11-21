@@ -28,6 +28,7 @@ export const PERMISSIONS = [
   'profile:self',
   'application:self',
   'recruiter:drive',
+  'platform:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -61,7 +62,7 @@ const COLLEGE_ADMIN: readonly Permission[] = [
 ];
 
 export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> = {
-  SUPER_ADMIN: new Set<Permission>(['institution:manage', 'audit:read']),
+  SUPER_ADMIN: new Set<Permission>(['institution:manage', 'audit:read', 'platform:manage']),
   COLLEGE_ADMIN: new Set(COLLEGE_ADMIN),
   TNP_OFFICER: new Set(TNP_OFFICER),
   TNP_STAFF: new Set(TNP_STAFF),
@@ -78,7 +79,7 @@ const TWO_FACTOR_ROLES: ReadonlySet<Role> = new Set([
 export const requiresTwoFactor = (role: Role) => TWO_FACTOR_ROLES.has(role);
 
 /** Sent in access tokens as `perms_v`. Bump it whenever ROLE_PERMISSIONS changes. */
-export const PERMISSIONS_VERSION = 1;
+export const PERMISSIONS_VERSION = 2;
 
 export function hasPermission(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role].has(permission);

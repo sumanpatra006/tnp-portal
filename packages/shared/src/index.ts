@@ -9,6 +9,7 @@ export * from './schemas/imports.js';
 export * from './schemas/institution.js';
 export * from './schemas/lead.js';
 export * from './schemas/password.js';
+export * from './schemas/platform.js';
 export * from './schemas/settings.js';
 export * from './schemas/users.js';
 export * from './statuses.js';

@@ -95,7 +95,8 @@ async function main() {
   });
   const { count } = await prisma.user.updateMany({
     where: { passwordHash: null, email: { endsWith: '.test' } },
-    data: { passwordHash },
+    // With a password they can sign in, so they are active, not invited.
+    data: { passwordHash, status: 'ACTIVE' },
   });
   console.log(`set the dev password on ${count} users`);
 

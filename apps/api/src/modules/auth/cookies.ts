@@ -41,3 +41,8 @@ export function clearAuthCookies(res: Response, isProduction: boolean) {
   res.clearCookie(ACCESS_COOKIE, accessOptions(isProduction));
   res.clearCookie(REFRESH_COOKIE, refreshOptions);
 }
+
+/** Only the access cookie: impersonation leaves the super admin's own refresh cookie in place. */
+export function setAccessCookie(res: Response, access: string, isProduction: boolean) {
+  res.cookie(ACCESS_COOKIE, access, accessOptions(isProduction));
+}

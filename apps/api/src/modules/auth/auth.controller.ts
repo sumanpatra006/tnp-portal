@@ -66,6 +66,10 @@ export function createAuthController(
       ended(res);
     }) satisfies RequestHandler,
 
+    endImpersonation: (async (req, res) => {
+      signedIn(res, await service.endImpersonation(actor(req), refreshCookie(req), device(req)));
+    }) satisfies RequestHandler,
+
     me: (async (req, res) => {
       res.json({ user: await service.me(actor(req)) });
     }) satisfies RequestHandler,

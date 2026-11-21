@@ -17,7 +17,7 @@ type SessionRow = {
   tokenHash: string;
 };
 
-export const toAuthUser = (u: UserRow): AuthUser => ({
+export const toAuthUser = (u: UserRow, impersonatedBy: string | null = null): AuthUser => ({
   id: u.id,
   name: u.name,
   email: u.email,
@@ -25,6 +25,7 @@ export const toAuthUser = (u: UserRow): AuthUser => ({
   institutionId: u.institutionId,
   institutionName: u.institution?.name ?? null,
   twoFactorEnabled: u.totpEnabledAt !== null,
+  impersonatedBy,
 });
 
 /** The newest token of a family was created at the last refresh, so that is "last used". */

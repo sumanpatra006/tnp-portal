@@ -25,6 +25,7 @@ describe('auth endpoints', () => {
         institutionId: collegeA.id,
         institutionName: 'Isolation test',
         twoFactorEnabled: false,
+        impersonatedBy: null,
       },
     });
     expect(browser.cookies.has('access_token')).toBe(true);

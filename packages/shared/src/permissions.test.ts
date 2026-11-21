@@ -8,7 +8,7 @@ import {
 } from './permissions.js';
 
 const expected: Record<(typeof ROLES)[number], Permission[]> = {
-  SUPER_ADMIN: ['institution:manage', 'audit:read'],
+  SUPER_ADMIN: ['institution:manage', 'audit:read', 'platform:manage'],
   COLLEGE_ADMIN: [
     'institution:manage',
     'staff:manage',

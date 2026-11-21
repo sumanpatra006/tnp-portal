@@ -56,6 +56,9 @@ export function createAuthRepository(db: PrismaClient) {
 
     findUser,
 
+    /** Any user by id, across institutions: only for platform support (impersonation). */
+    findUserById: (id: string) => db.user.findUnique({ where: { id }, include: withInstitution }),
+
     /** Stores a new single-use token and retires the user's earlier unused ones of that type. */
     issueVerificationToken: (data: {
       userId: string;

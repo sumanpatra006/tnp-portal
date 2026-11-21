@@ -34,6 +34,8 @@ export const authUserSchema = z.object({
   institutionId: z.string().nullable(),
   institutionName: z.string().nullable(),
   twoFactorEnabled: z.boolean(),
+  /** The super admin acting as this user, while they are. */
+  impersonatedBy: z.string().nullable(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
 

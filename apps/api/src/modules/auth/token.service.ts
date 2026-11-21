@@ -21,6 +21,8 @@ export type AccessClaims = {
   permsV: number;
   /** Two-factor setup required: the user may only reach the 2FA setup routes. */
   tfr?: boolean;
+  /** Set while a super admin acts as this user: the admin's user id. */
+  imp?: string;
 };
 export type TokenConfig = {
   privateKey: string;
@@ -35,6 +37,7 @@ const accessPayload = z.object({
   role: z.enum(ROLES),
   perms_v: z.number().int(),
   tfr: z.boolean().default(false),
+  imp: z.string().min(1).optional(),
   jti: z.string().min(1),
 });
 
@@ -72,10 +75,13 @@ export function createTokenService(
   };
 
   return {
-    signAccess: ({ sub, iid, role, permsV, tfr = false }: AccessClaims) =>
-      jwt.sign({ iid, role, perms_v: permsV, tfr }, privateKey, {
+    signAccess: (
+      { sub, iid, role, permsV, tfr = false, imp }: AccessClaims,
+      ttlSeconds = ACCESS_TTL_SECONDS,
+    ) =>
+      jwt.sign({ iid, role, perms_v: permsV, tfr, ...(imp ? { imp } : {}) }, privateKey, {
         algorithm: 'ES256',
-        expiresIn: ACCESS_TTL_SECONDS,
+        expiresIn: ttlSeconds,
         issuer,
         audience,
         subject: sub,
@@ -92,8 +98,8 @@ export function createTokenService(
       }
       const parsed = accessPayload.safeParse(decoded);
       if (!parsed.success) throw unauthenticated();
-      const { sub, iid, role, perms_v, tfr, jti } = parsed.data;
-      return { sub, iid, role, permsV: perms_v, tfr, jti };
+      const { sub, iid, role, perms_v, tfr, imp, jti } = parsed.data;
+      return { sub, iid, role, permsV: perms_v, tfr, imp, jti };
     },
 
     /** Starts a new session (a new token family), e.g. at login. */

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
+import type { Request } from 'express';
 import type { Logger } from 'pino';
 import type { Mailer } from '../../config/mailer.js';
 import type { AuditService } from '../audit/index.js';
@@ -89,12 +90,30 @@ export function createAuthModule(deps: {
     challenges: twoFactorChallenges,
     encryptionKey: deps.totpEncryptionKey,
   });
-  const requireUser = authenticate(tokens);
+  // Every request made while a super admin acts as a user is on the audit log.
+  const onImpersonated = async (req: Request) => {
+    if (!req.user?.imp) return;
+    await deps.audit.log({
+      action: 'impersonation.request',
+      actorId: req.user.imp,
+      institutionId: req.user.institutionId,
+      entityType: 'User',
+      entityId: req.user.id,
+      after: { method: req.method, path: req.originalUrl.split('?')[0] },
+      ip: req.ip,
+    });
+  };
+  const requireUser = authenticate(tokens, { onImpersonated });
 
   return {
     router: authRoutes(createAuthController(service, account, twoFactor, deps.isProduction), {
       authenticate: requireUser,
-      authenticateForSetup: authenticate(tokens, { allowTwoFactorSetup: true }),
+      authenticateOwner: authenticate(tokens, { onImpersonated, allowImpersonation: false }),
+      authenticateForSetup: authenticate(tokens, {
+        onImpersonated,
+        allowTwoFactorSetup: true,
+        allowImpersonation: false,
+      }),
       authLimiter,
       userLimiter: perUser('email-request'),
       twoFactorLimiter: perUser('2fa'),

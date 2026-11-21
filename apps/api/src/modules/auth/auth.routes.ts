@@ -210,10 +210,24 @@ registry.registerPath({
   },
 });
 
+registry.registerPath({
+  method: 'post',
+  path: '/auth/impersonation/end',
+  tags: ['auth'],
+  summary: 'Stop acting as another user and return to the super admin’s own session',
+  security: signedIn,
+  responses: {
+    200: { description: 'Back in the admin’s session', ...json(userResponseSchema) },
+    ...errors(401, 403),
+  },
+});
+
 export function authRoutes(
   c: AuthController,
   deps: {
     authenticate: RequestHandler;
+    /** Refuses a super admin acting as the user: 2FA, sessions and signing out everywhere. */
+    authenticateOwner: RequestHandler;
     /** Lets through users who still have to set up 2FA; only for the setup routes. */
     authenticateForSetup: RequestHandler;
     authLimiter: RequestHandler;
@@ -224,14 +238,15 @@ export function authRoutes(
     isProduction: boolean;
   },
 ): Router {
-  const { authenticate, authenticateForSetup, authLimiter, userLimiter } = deps;
+  const { authenticate, authenticateOwner, authenticateForSetup, authLimiter, userLimiter } = deps;
   const { twoFactorLimiter, challengeLimiter } = deps;
   const router = Router();
   router.get('/csrf', issueCsrfToken(deps.isProduction));
   router.post('/login', authLimiter, validate({ body: loginSchema }), c.login);
   router.post('/refresh', c.refresh);
   router.post('/logout', c.logout);
-  router.post('/logout-all', authenticate, c.logoutAll);
+  router.post('/logout-all', authenticateOwner, c.logoutAll);
+  router.post('/impersonation/end', authenticate, c.endImpersonation);
   router.get('/me', authenticate, c.me);
   router.post('/verify-email/request', authenticate, userLimiter, c.requestEmailVerification);
   router.post('/verify-email/confirm', validate({ body: confirmEmailSchema }), c.confirmEmail);
@@ -263,7 +278,7 @@ export function authRoutes(
   );
   router.post(
     '/2fa/disable',
-    authenticate,
+    authenticateOwner,
     twoFactorLimiter,
     validate({ body: disableTwoFactorSchema }),
     c.twoFactorDisable,
@@ -275,10 +290,10 @@ export function authRoutes(
     c.acceptInvite,
   );
   router.post('/password/reset', validate({ body: resetPasswordSchema }), c.resetPassword);
-  router.get('/sessions', authenticate, c.sessions);
+  router.get('/sessions', authenticateOwner, c.sessions);
   router.delete(
     '/sessions/:id',
-    authenticate,
+    authenticateOwner,
     validate({ params: sessionIdParams }),
     c.revokeSession,
   );
