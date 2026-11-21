@@ -60,6 +60,7 @@ model Institution {
   certifications   Certification[]
   changeRequests   ChangeRequest[]
   uploads          Upload[]
+  verificationEvents VerificationEvent[]
 
   @@map("institutions")
 }
@@ -272,6 +273,8 @@ model StudentProfile {
   portfolioUrl       String?
   profileCompleted   Boolean            @default(false)
   verificationStatus VerificationStatus @default(DRAFT)
+  /// When the profile last entered SUBMITTED; the verification queue is oldest first.
+  submittedAt        DateTime?
   verifiedById       String?
   verifiedAt         DateTime?
   placementStatus    PlacementStatus    @default(UNPLACED)
@@ -287,10 +290,11 @@ model StudentProfile {
   projects       Project[]
   certifications Certification[]
   changeRequests ChangeRequest[]
+  verificationEvents VerificationEvent[]
 
   @@unique([institutionId, regNo])
   @@index([institutionId, departmentId, graduationYear])
-  @@index([institutionId, verificationStatus])
+  @@index([institutionId, verificationStatus, submittedAt])
   @@index([departmentId])
   @@map("student_profiles")
 }
@@ -429,6 +433,24 @@ model ChangeRequest {
   @@index([studentId, status])
   @@index([institutionId, status])
   @@map("change_requests")
+}
+
+/// Append-only history of a profile's verification status; the note carries staff comments.
+model VerificationEvent {
+  id            String             @id @default(cuid())
+  institutionId String
+  institution   Institution        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile     @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  fromStatus    VerificationStatus
+  toStatus      VerificationStatus
+  actorId       String
+  note          String?
+  createdAt     DateTime           @default(now())
+
+  @@index([studentId, createdAt])
+  @@index([institutionId])
+  @@map("verification_events")
 }
 
 /// A product plan. Platform-wide reference data: it belongs to no institution.

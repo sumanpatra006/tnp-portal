@@ -65,7 +65,10 @@ export const toCertification = (c: Certification) => ({
   documentId: c.documentId,
 });
 
-export function toProfile(p: FullProfile): StudentProfileDto {
+export function toProfile(
+  p: FullProfile,
+  review: Pick<StudentProfileDto, 'reviewComment' | 'changeRequests'>,
+): StudentProfileDto {
   return {
     id: p.id,
     regNo: p.regNo,
@@ -85,7 +88,9 @@ export function toProfile(p: FullProfile): StudentProfileDto {
     githubUrl: p.githubUrl,
     portfolioUrl: p.portfolioUrl,
     verificationStatus: p.verificationStatus,
+    submittedAt: p.submittedAt?.toISOString() ?? null,
     verifiedAt: p.verifiedAt?.toISOString() ?? null,
+    ...review,
     placementStatus: p.placementStatus,
     profileCompleted: p.profileCompleted,
     missing: profileCompleteness(p).missing,

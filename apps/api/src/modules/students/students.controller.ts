@@ -33,6 +33,7 @@ const handle =
 export function createStudentsController(s: StudentsService) {
   return {
     get: handle(200, (c) => s.get(c.db, c.actor)),
+    getById: handle(200, (c) => s.getById(c.db, c.id)),
     update: handle(200, (c) => s.update(c.db, c.actor, c.body as UpdateProfileInput)),
 
     addAcademic: handle(201, (c) => s.addAcademic(c.db, c.actor, c.body as AcademicRecordInput)),

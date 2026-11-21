@@ -15,6 +15,7 @@ import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createPlatformModule } from './modules/platform/index.js';
 import { createStudentsModule } from './modules/students/index.js';
+import { createVerificationModule } from './modules/verification/index.js';
 import { createUsersModule } from './modules/users/index.js';
 import type { TokenConfig } from './modules/auth/token.service.js';
 
@@ -51,14 +52,22 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/files', files.router);
   router.use('/public/leads', createLeadsModule(deps).router);
   const institutions = createInstitutionsModule({ ...deps, ...auth, audit });
-  router.use(
-    '/me/profile',
-    createStudentsModule({
-      ...auth,
-      files: files.service,
-      settings: institutions.settings,
-    }).router,
-  );
+  const verification = createVerificationModule({
+    ...deps,
+    ...auth,
+    audit,
+    settings: institutions.settings,
+  });
+  // Its paths span /me, /verification, /students and /change-requests, each with its own auth.
+  router.use(verification.router);
+  const students = createStudentsModule({
+    ...auth,
+    files: files.service,
+    settings: institutions.settings,
+    verification: verification.service,
+  });
+  router.use('/me/profile', students.router);
+  router.use('/students', students.staffRouter);
   router.use('/public/institutions', institutions.publicRouter);
   router.use('/institution', institutions.institution);
   router.use('/departments', institutions.departments);

@@ -41,6 +41,8 @@ export function createStudentsRepository(db: TenantPrisma) {
   return {
     findProfileByUser: (userId: string) =>
       db.studentProfile.findFirst({ where: { userId }, include: fullProfile }),
+    findProfileById: (id: string) =>
+      db.studentProfile.findFirst({ where: { id }, include: fullProfile }),
 
     updateProfile: (id: string, data: Prisma.StudentProfileUncheckedUpdateInput) =>
       db.studentProfile.update({ where: { id }, data }),

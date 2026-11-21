@@ -75,23 +75,27 @@ const endNotBeforeStart = (
   }
 };
 
-export const updateProfileSchema = z
-  .object({
-    gender: z.enum(GENDERS).nullable(),
-    dateOfBirth: isoDate.nullable(),
-    /** A checked PROFILE_PHOTO upload of the student's own. */
-    photoKey: storageKeySchema.nullable(),
-    cgpa: gpa.nullable(),
-    activeBacklogs: z.int().min(0).max(50),
-    totalBacklogs: z.int().min(0).max(100),
-    gapYears: z.int().min(0).max(10),
-    skills: tags(30),
-    linkedinUrl: webUrl.nullable(),
-    githubUrl: webUrl.nullable(),
-    portfolioUrl: webUrl.nullable(),
-  })
+/** Every editable profile field; requests send any subset. */
+export const profileFieldsSchema = z.object({
+  gender: z.enum(GENDERS).nullable(),
+  dateOfBirth: isoDate.nullable(),
+  /** A checked PROFILE_PHOTO upload of the student's own. */
+  photoKey: storageKeySchema.nullable(),
+  cgpa: gpa.nullable(),
+  activeBacklogs: z.int().min(0).max(50),
+  totalBacklogs: z.int().min(0).max(100),
+  gapYears: z.int().min(0).max(10),
+  skills: tags(30),
+  linkedinUrl: webUrl.nullable(),
+  githubUrl: webUrl.nullable(),
+  portfolioUrl: webUrl.nullable(),
+});
+
+const notEmpty = (v: object) => Object.keys(v).length > 0;
+
+export const updateProfileSchema = profileFieldsSchema
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Send at least one field to change.');
+  .refine(notEmpty, 'Send at least one field to change.');
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 export const academicRecordInputSchema = z
@@ -240,6 +244,20 @@ export const certificationSchema = z.object({
   documentId: z.string().nullable(),
 });
 
+export const CHANGE_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+
+export const changeRequestSchema = z.object({
+  id: z.string(),
+  /** { field: { from, to } } */
+  changes: z.record(z.string(), z.object({ from: z.unknown(), to: z.unknown() })),
+  reason: z.string(),
+  status: z.enum(CHANGE_REQUEST_STATUSES),
+  reviewNote: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  reviewedAt: z.iso.datetime().nullable(),
+});
+export type ChangeRequestDto = z.infer<typeof changeRequestSchema>;
+
 export const PROFILE_REQUIREMENTS = [
   'TENTH',
   'TWELFTH_OR_DIPLOMA',
@@ -270,7 +288,12 @@ export const studentProfileSchema = z.object({
   githubUrl: z.string().nullable(),
   portfolioUrl: z.string().nullable(),
   verificationStatus: z.enum(VERIFICATION_STATUSES),
+  submittedAt: z.iso.datetime().nullable(),
   verifiedAt: z.iso.datetime().nullable(),
+  /** T&P's comment while the status is CHANGES_REQUESTED. */
+  reviewComment: z.string().nullable(),
+  /** The student's change requests, newest first. */
+  changeRequests: z.array(changeRequestSchema),
   placementStatus: z.enum(PLACEMENT_STATUSES),
   profileCompleted: z.boolean(),
   /** What still stops the profile from being complete. */

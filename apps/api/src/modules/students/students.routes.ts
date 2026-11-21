@@ -102,6 +102,30 @@ registry.registerPath({
   responses: { 200: { description: 'Profile', ...profileBody }, ...errors(401, 403, 404, 409) },
 });
 
+registry.registerPath({
+  method: 'get',
+  path: '/students/{id}',
+  tags: ['profile'],
+  summary: "Staff view of a student's profile",
+  security,
+  request: { params },
+  responses: { 200: { description: 'Profile', ...profileBody }, ...errors(401, 403, 404) },
+});
+
+/** Staff routes, mounted at /students. Per-route auth: other routers share this prefix. */
+export function staffStudentsRoutes(c: StudentsController, authenticate: RequestHandler): Router {
+  const router = Router();
+  router.get(
+    '/:id',
+    authenticate,
+    tenantContext,
+    authorize('student:read'),
+    validate({ params }),
+    c.getById,
+  );
+  return router;
+}
+
 export function studentsRoutes(c: StudentsController, authenticate: RequestHandler): Router {
   const router = Router();
   router.use(authenticate, tenantContext, authorize('profile:self'));

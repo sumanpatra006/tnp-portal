@@ -156,6 +156,7 @@ async function seedStudents(institutionId: string, slug: string) {
           githubUrl: i % 3 === 0 ? `https://github.com/${regNo.toLowerCase()}` : null,
           profileCompleted: !draft,
           verificationStatus: status,
+          submittedAt: draft ? null : day('2026-07-20', i),
           verifiedById: status === 'VERIFIED' ? verifier.id : null,
           verifiedAt: status === 'VERIFIED' ? day('2026-08-01', i) : null,
           placementStatus: i === 20 ? 'OPTED_OUT' : 'UNPLACED',

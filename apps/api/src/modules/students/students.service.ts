@@ -13,6 +13,7 @@ import {
 import { AppError } from '../../utils/AppError.js';
 import type { FilesService } from '../files/files.service.js';
 import type { SettingsService } from '../institutions/settings.service.js';
+import type { VerificationService } from '../verification/verification.service.js';
 import { fromDay, toProfile } from './students.dto.js';
 import { createStudentsRepository, type FullProfile } from './students.repository.js';
 
@@ -78,6 +79,7 @@ const academicData = (i: AcademicRecordInput) => ({
 export function createStudentsService(deps: {
   files: Pick<FilesService, 'ownReadyUpload'>;
   settings: Pick<SettingsService, 'institution'>;
+  verification: Pick<VerificationService, 'summary'>;
 }) {
   const repo = createStudentsRepository;
 
@@ -87,16 +89,21 @@ export function createStudentsService(deps: {
     return profile;
   };
 
-  /** Reads the profile again and stores whether it is complete. */
-  const fresh = async (db: Db, actor: Actor) => {
-    const profile = await load(db, actor);
+  /** Stores whether the profile is complete and returns it with its review summary. */
+  const present = async (db: Db, profile: FullProfile) => {
     const { complete } = profileCompleteness(profile);
     if (complete !== profile.profileCompleted) {
       await repo(db).updateProfile(profile.id, { profileCompleted: complete });
       profile.profileCompleted = complete;
     }
-    return toProfile(profile);
+    return toProfile(
+      profile,
+      await deps.verification.summary(db, profile.id, profile.verificationStatus),
+    );
   };
+
+  /** Reads the profile again. */
+  const fresh = async (db: Db, actor: Actor) => present(db, await load(db, actor));
 
   const academicsOpen = (profile: FullProfile) => {
     if (profile.verificationStatus === 'VERIFIED') throw locked();
@@ -126,6 +133,13 @@ export function createStudentsService(deps: {
 
   return {
     get: fresh,
+
+    /** Staff view of any student of the college. */
+    async getById(db: Db, id: string) {
+      const profile = await repo(db).findProfileById(id);
+      if (!profile) throw notFound('Student');
+      return present(db, profile);
+    },
 
     update: change(async (db, profile, input: UpdateProfileInput) => {
       const lockedFields = LOCKED_PROFILE_FIELDS.filter((f) => f in input);
