@@ -120,5 +120,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /** JSON body helper for mutations. */
-export const send = <T>(path: string, method: 'POST' | 'PATCH' | 'DELETE', data?: unknown) =>
-  api<T>(path, { method, ...(data === undefined ? {} : { body: JSON.stringify(data) }) });
+export const send = <T>(
+  path: string,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  data?: unknown,
+) => api<T>(path, { method, ...(data === undefined ? {} : { body: JSON.stringify(data) }) });

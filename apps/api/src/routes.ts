@@ -11,6 +11,7 @@ import type { SendCommand } from './middleware/rateLimit.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createBillingModule } from './modules/billing/index.js';
+import { createCompaniesModule } from './modules/companies/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createPlatformModule } from './modules/platform/index.js';
@@ -72,6 +73,8 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/institution', institutions.institution);
   router.use('/departments', institutions.departments);
   router.use('/policy', institutions.policy);
+  const companies = createCompaniesModule({ ...auth, audit });
+  router.use('/companies', companies.router);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   return { api: router, webhooks: billing.webhooks };

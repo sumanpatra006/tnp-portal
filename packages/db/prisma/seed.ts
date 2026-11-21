@@ -365,6 +365,45 @@ async function seedStudentFiles(institutionId: string, slug: string) {
   }
 }
 
+/** Made-up companies with reserved .example domains, for the directory and sample drives. */
+const SAMPLE_COMPANIES = [
+  { name: 'Sample Analytics Pvt Ltd', industry: 'Software', contact: 'Meera Iyer' },
+  { name: 'Sample Motors Ltd', industry: 'Automotive', contact: 'Rahul Bose' },
+  { name: 'Sample Infra Services', industry: 'Construction', contact: 'Fatima Khan' },
+];
+
+async function seedCompanies(institutionId: string) {
+  const createdBy = await prisma.user.findFirstOrThrow({
+    where: { institutionId, role: Role.TNP_OFFICER },
+  });
+  for (const [i, c] of SAMPLE_COMPANIES.entries()) {
+    const domain = `${c.name.split(' ')[1]?.toLowerCase()}.example`;
+    await prisma.company.upsert({
+      where: { institutionId_name: { institutionId, name: c.name } },
+      update: {},
+      create: {
+        institutionId,
+        name: c.name,
+        industry: c.industry,
+        website: `https://${domain}`,
+        description: 'Sample company for local development.',
+        createdById: createdBy.id,
+        contacts: {
+          create: {
+            institutionId,
+            name: c.contact,
+            designation: 'Campus hiring lead',
+            email: `hr@${domain}`,
+            phone: `+91 90000 100${String(i).padStart(2, '0')}`,
+            isPrimary: true,
+          },
+        },
+      },
+    });
+  }
+  console.log(`seeded ${SAMPLE_COMPANIES.length} sample companies`);
+}
+
 async function main() {
   for (const { slug, name } of INSTITUTIONS) {
     const institution = await prisma.institution.upsert({
@@ -450,6 +489,7 @@ async function main() {
       });
     }
     console.log(`seeded ${slug}: CSE department and 3 allow-list students`);
+    await seedCompanies(institution.id);
 
     if (slug === 'demo-college') {
       await seedStudents(institution.id, slug);

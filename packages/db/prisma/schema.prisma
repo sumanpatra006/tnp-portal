@@ -29,38 +29,40 @@ enum VerificationTokenType {
 }
 
 model Institution {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  logoKey   String?
-  timezone  String   @default("Asia/Kolkata")
-  cgpaScale Decimal  @default(10) @db.Decimal(4, 2)
-  isActive  Boolean  @default(true)
+  id                    String    @id @default(cuid())
+  name                  String
+  slug                  String    @unique
+  logoKey               String?
+  timezone              String    @default("Asia/Kolkata")
+  cgpaScale             Decimal   @default(10) @db.Decimal(4, 2)
+  isActive              Boolean   @default(true)
   /// Set for colleges that signed up themselves; null for colleges created by the platform.
-  trialEndsAt DateTime?
+  trialEndsAt           DateTime?
   /// The setup wizard step to resume at (1-6).
   onboardingStep        Int       @default(1)
   /// Null until the admin finishes the setup wizard.
   onboardingCompletedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
-  users            User[]
-  departments      Department[]
-  studentAllowlist StudentAllowlist[]
-  importJobs       ImportJob[]
-  policy           PlacementPolicy?
-  subscription     Subscription?
-  invoices         Invoice[]
-  studentProfiles  StudentProfile[]
-  academicRecords  AcademicRecord[]
-  documents        Document[]
-  experiences      Experience[]
-  projects         Project[]
-  certifications   Certification[]
-  changeRequests   ChangeRequest[]
-  uploads          Upload[]
+  users              User[]
+  departments        Department[]
+  studentAllowlist   StudentAllowlist[]
+  importJobs         ImportJob[]
+  policy             PlacementPolicy?
+  subscription       Subscription?
+  invoices           Invoice[]
+  studentProfiles    StudentProfile[]
+  academicRecords    AcademicRecord[]
+  documents          Document[]
+  experiences        Experience[]
+  projects           Project[]
+  certifications     Certification[]
+  changeRequests     ChangeRequest[]
+  uploads            Upload[]
   verificationEvents VerificationEvent[]
+  companies          Company[]
+  companyContacts    CompanyContact[]
 
   @@map("institutions")
 }
@@ -80,6 +82,7 @@ model User {
   status          UserStatus   @default(INVITED)
   /// Set for RECRUITER.
   companyId       String?
+  company         Company?     @relation(fields: [companyId], references: [id], onDelete: Restrict)
   emailVerifiedAt DateTime?
   lastLoginAt     DateTime?
   /// Encrypted at rest by the API; never stored in plain text.
@@ -284,12 +287,12 @@ model StudentProfile {
   updatedAt          DateTime           @updatedAt
   deletedAt          DateTime?
 
-  academics      AcademicRecord[]
-  documents      Document[]
-  experiences    Experience[]
-  projects       Project[]
-  certifications Certification[]
-  changeRequests ChangeRequest[]
+  academics          AcademicRecord[]
+  documents          Document[]
+  experiences        Experience[]
+  projects           Project[]
+  certifications     Certification[]
+  changeRequests     ChangeRequest[]
   verificationEvents VerificationEvent[]
 
   @@unique([institutionId, regNo])
@@ -455,16 +458,16 @@ model VerificationEvent {
 
 /// A product plan. Platform-wide reference data: it belongs to no institution.
 model Plan {
-  id            String         @id @default(cuid())
+  id             String   @id @default(cuid())
   /// starter, growth, enterprise
-  code          String         @unique
-  name          String
+  code           String   @unique
+  name           String
   /// { maxStudents, maxStaff, maxDrivesPerYear, features[] }; a null limit means no limit.
-  limits        Json
+  limits         Json
   /// The Razorpay plan (which holds the price); null until the plan can be bought.
-  providerPlanId String?       @unique
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  providerPlanId String?  @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   subscriptions Subscription[]
 
@@ -676,4 +679,47 @@ model Lead {
 
   @@index([createdAt])
   @@map("leads")
+}
+
+/// A recruiting company in one college's directory.
+model Company {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  name          String
+  industry      String?
+  website       String?
+  description   String?
+  /// T&P's private notes; never shown to students or recruiters.
+  notes         String?
+  createdById   String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  contacts   CompanyContact[]
+  recruiters User[]
+
+  @@unique([institutionId, name])
+  @@map("companies")
+}
+
+/// An HR or hiring contact at a company.
+model CompanyContact {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  companyId     String
+  company       Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  name          String
+  designation   String?
+  email         String
+  phone         String?
+  isPrimary     Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([companyId])
+  @@index([institutionId])
+  @@map("company_contacts")
 }

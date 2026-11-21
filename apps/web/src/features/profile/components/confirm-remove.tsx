@@ -20,12 +20,14 @@ export function ConfirmRemove({
   onConfirm,
   disabled,
   showLabel = false,
+  description = 'It is removed from your profile straight away.',
 }: {
   /** What is removed, e.g. "Semester 3". */
   name: string;
   onConfirm: () => void;
   disabled?: boolean;
   showLabel?: boolean;
+  description?: string;
 }) {
   return (
     <AlertDialog>
@@ -47,9 +49,7 @@ export function ConfirmRemove({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Remove {name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            It is removed from your profile straight away.
-          </AlertDialogDescription>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep it</AlertDialogCancel>
