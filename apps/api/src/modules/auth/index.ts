@@ -65,13 +65,6 @@ export function createAuthModule(deps: {
     consume: async (id: string) => (await deps.sendCommand('DEL', challengeKey(id))) === 1,
   };
 
-  const service = createAuthService({
-    repo,
-    audit: deps.audit,
-    tokens,
-    passwords: passwordService,
-    twoFactorChallenges,
-  });
   const account = createAccountService({
     repo,
     passwords: passwordService,
@@ -80,6 +73,14 @@ export function createAuthModule(deps: {
     background: (task) => {
       task().catch((err: unknown) => deps.logger.error({ err }, 'background task failed'));
     },
+  });
+  const service = createAuthService({
+    repo,
+    sendVerification: account.sendVerification,
+    audit: deps.audit,
+    tokens,
+    passwords: passwordService,
+    twoFactorChallenges,
   });
   const twoFactor = createTwoFactorService({
     repo,

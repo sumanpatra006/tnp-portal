@@ -5,6 +5,7 @@ import type { Turnstile } from './config/turnstile.js';
 import type { SendCommand } from './middleware/rateLimit.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createUsersModule } from './modules/users/index.js';
 import type { TokenConfig } from './modules/auth/token.service.js';
@@ -30,5 +31,9 @@ export function apiRoutes(deps: ApiDeps): Router {
   router.use('/users', createUsersModule({ ...auth, audit }).router);
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);
   router.use('/public/leads', createLeadsModule(deps).router);
+  router.use(
+    '/public/institutions',
+    createInstitutionsModule({ ...deps, account: auth.account }).publicRouter,
+  );
   return router;
 }

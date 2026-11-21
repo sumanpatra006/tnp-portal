@@ -97,6 +97,11 @@ export function createAccountService({
   };
 
   return {
+    sendVerification,
+
+    /** The full password policy for a new account of `role`; a refusal is a 400 on `password`. */
+    checkPolicy,
+
     async requestEmailVerification(actor: Actor) {
       const user = await repo.findUser(actor.institutionId, { id: actor.id });
       if (!user || user.emailVerifiedAt) return;

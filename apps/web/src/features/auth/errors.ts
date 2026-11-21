@@ -7,6 +7,8 @@ const MESSAGES: Record<string, string> = {
   RATE_LIMITED: 'Too many attempts. Wait 15 minutes, then try again.',
   REGISTRATION_NOT_ALLOWED:
     'These details do not match your college’s student list. Check your registration number and college email, or ask your T&P cell.',
+  EMAIL_NOT_VERIFIED:
+    'Verify your email address first. We have sent you a new link: open it, then sign in.',
   INVALID_TOKEN: 'This link has expired or was already used. Ask for a new one.',
   INVALID_TWO_FACTOR_CODE:
     'That code is not correct. Enter the newest code from your app, or an unused recovery code.',

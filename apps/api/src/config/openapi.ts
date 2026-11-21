@@ -26,6 +26,7 @@ const ERROR_DESCRIPTIONS: Record<number, string> = {
   401: 'Not signed in, or bad credentials',
   403: 'Forbidden, or missing CSRF token',
   404: 'Not found',
+  409: 'Conflicts with existing data',
   429: 'Too many attempts (RATE_LIMITED)',
 };
 

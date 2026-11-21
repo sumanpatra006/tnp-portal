@@ -84,6 +84,7 @@ export function createAuthRepository(db: PrismaClient) {
               role: true,
               status: true,
               totpEnabledAt: true,
+              emailVerifiedAt: true,
               institution: { select: { name: true } },
             },
           },

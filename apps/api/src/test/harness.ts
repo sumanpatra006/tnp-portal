@@ -1,6 +1,7 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
 import { createTestTenant, dropTenants } from '@tnp/db/testing';
+import { requiresTwoFactor } from '@tnp/shared';
 import type { Express } from 'express';
 import { generate, generateSecret } from 'otplib';
 import { Redis } from 'ioredis';
@@ -137,7 +138,8 @@ type UserOverrides = Partial<{
   status: 'ACTIVE' | 'SUSPENDED' | 'INVITED';
   passwordHash: string | null;
   email: string;
-  emailVerifiedAt: Date;
+  /** Defaults to verified for roles that need 2FA, which cannot sign in without it. */
+  emailVerifiedAt: Date | null;
   /** Turns on 2FA with a known secret, so `Browser.signIn` can answer the challenge. */
   twoFactor: boolean;
 }>;
@@ -173,14 +175,16 @@ export function useColleges() {
   async function makeUser(institutionId: string | null, overrides: UserOverrides = {}) {
     const { twoFactor = false, ...data } = overrides;
     const secret = twoFactor ? generateSecret() : undefined;
+    // A role that needs no 2FA, unless a test asks for one.
+    const role = data.role ?? (institutionId ? 'TNP_STAFF' : 'SUPER_ADMIN');
     const user = await unscopedPrisma.user.create({
       data: {
         institutionId,
         email: `${randomUUID()}@example.test`,
         name: 'Sample User',
-        // A role that needs no 2FA, unless a test asks for one.
-        role: institutionId ? 'TNP_STAFF' : 'SUPER_ADMIN',
+        role,
         status: 'ACTIVE',
+        emailVerifiedAt: requiresTwoFactor(role) ? new Date() : null,
         passwordHash: await passwordService.hash(PASSWORD),
         ...(secret ? { totpSecret: encrypt(TOTP_KEY, secret), totpEnabledAt: new Date() } : {}),
         ...data,

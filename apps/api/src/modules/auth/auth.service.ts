@@ -15,10 +15,13 @@ type UserRow = {
   role: Role;
   institutionId: string | null;
   totpEnabledAt: Date | null;
+  emailVerifiedAt: Date | null;
 };
 
 export type AuthServiceDeps = {
   repo: AuthRepository;
+  /** Emails a fresh link to verify the user's address. */
+  sendVerification: (user: { id: string; email: string }) => Promise<void>;
   audit: Pick<AuditService, 'log'>;
   tokens: TokenService;
   passwords: typeof passwordService;
@@ -34,6 +37,7 @@ const sessionEnded = () => new AppError('UNAUTHENTICATED', 401, 'Your session ha
 
 export function createAuthService({
   repo,
+  sendVerification,
   audit,
   tokens,
   passwords,
@@ -95,6 +99,17 @@ export function createAuthService({
           ip: device.ip,
         });
         throw invalidCredentials();
+      }
+
+      // Accounts that need 2FA also need a proven inbox. Only reached with the right password,
+      // so it reveals nothing about which accounts exist.
+      if (requiresTwoFactor(user.role) && !user.emailVerifiedAt) {
+        await sendVerification(user);
+        throw new AppError(
+          'EMAIL_NOT_VERIFIED',
+          403,
+          'Verify your email address first. We sent you a new link.',
+        );
       }
 
       if (passwords.needsRehash(user.passwordHash)) {

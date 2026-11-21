@@ -90,6 +90,12 @@ async function main() {
     data: { passwordHash },
   });
   console.log(`set the dev password on ${count} users`);
+
+  // Admin roles cannot sign in until their email is verified.
+  await prisma.user.updateMany({
+    where: { emailVerifiedAt: null, email: { endsWith: '.test' }, role: { not: Role.STUDENT } },
+    data: { emailVerifiedAt: new Date() },
+  });
 }
 
 main()
