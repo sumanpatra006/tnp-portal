@@ -16,6 +16,7 @@ export * from './schemas/settings.js';
 export * from './schemas/users.js';
 export * from './schemas/verification.js';
 export * from './statuses.js';
+export * from './domain/eligibility.js';
 export * from './domain/entitlements.js';
 export * from './domain/money.js';
 export * from './domain/profile.js';
