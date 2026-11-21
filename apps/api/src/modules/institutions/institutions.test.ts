@@ -74,6 +74,15 @@ describe('POST /public/institutions', () => {
       await unscopedPrisma.placementPolicy.findUnique({ where: { institutionId: institution.id } }),
     ).toMatchObject({ maxOffers: 1, blockAfterAccept: true, allowUpgrade: true });
     expect(institution.onboardingCompletedAt).toBeNull();
+    const subscription = await unscopedPrisma.subscription.findUniqueOrThrow({
+      where: { institutionId: institution.id },
+      include: { plan: true },
+    });
+    expect(subscription).toMatchObject({
+      status: 'TRIALING',
+      trialEndsAt: institution.trialEndsAt,
+    });
+    expect(subscription.plan.code).toBe('starter');
 
     // Signing in before verifying is refused, and sends a fresh link.
     const browser = new Browser(app);

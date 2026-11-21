@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '@tnp/db';
+import { TRIAL_PLAN_CODE } from '@tnp/shared';
 
 type AuditRow = Prisma.AuditLogUncheckedCreateInput;
 
@@ -23,7 +24,17 @@ export function createInstitutionsRepository(db: PrismaClient) {
         return await db.$transaction(async (tx) => {
           // With the default placement policy, which the setup wizard lets the admin change.
           const created = await tx.institution.create({
-            data: { ...institution, policy: { create: {} } },
+            data: {
+              ...institution,
+              policy: { create: {} },
+              subscription: {
+                create: {
+                  status: 'TRIALING',
+                  trialEndsAt: institution.trialEndsAt,
+                  plan: { connect: { code: TRIAL_PLAN_CODE } },
+                },
+              },
+            },
           });
           const user = await tx.user.create({
             data: { ...admin, institutionId: created.id, role: 'COLLEGE_ADMIN', status: 'ACTIVE' },

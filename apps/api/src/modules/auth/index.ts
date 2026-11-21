@@ -105,6 +105,7 @@ export function createAuthModule(deps: {
     authenticate: requireUser,
     /** For other modules: invites and session control. */
     account,
+    tokens,
     auth: service,
   };
 }

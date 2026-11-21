@@ -34,6 +34,7 @@ async function main() {
         onboardingStep: 6,
         onboardingCompletedAt: new Date(),
         policy: { create: {} },
+        subscription: { create: { status: 'ACTIVE', plan: { connect: { code: 'starter' } } } },
       },
     });
 

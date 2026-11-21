@@ -8,6 +8,7 @@ import type { Turnstile } from './config/turnstile.js';
 import type { SendCommand } from './middleware/rateLimit.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import { createBillingModule } from './modules/billing/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createUsersModule } from './modules/users/index.js';
@@ -31,7 +32,10 @@ export type ApiDeps = {
 export function apiRoutes(deps: ApiDeps): Router {
   const audit = createAuditService();
   const auth = createAuthModule({ ...deps, audit });
+  const billing = createBillingModule(auth);
   const router = Router();
+  // Before every module: a read-only institution can change nothing.
+  router.use(billing.readOnlyGuard);
   router.use('/auth', auth.router);
   router.use('/users', createUsersModule({ ...auth, audit }).router);
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);

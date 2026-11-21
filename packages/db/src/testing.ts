@@ -42,7 +42,14 @@ const delegate = (model: string) =>
 /** Creates a throwaway institution; remove it with `dropTenants`. */
 export async function createTestTenant() {
   const { id } = await prisma.institution.create({
-    data: { name: 'Isolation test', slug: `test-${randomUUID()}` },
+    data: {
+      name: 'Isolation test',
+      slug: `test-${randomUUID()}`,
+      // Every institution has a subscription; without one it is read-only.
+      subscription: {
+        create: { status: 'ACTIVE', plan: { connect: { code: 'starter' } } },
+      },
+    },
   });
   return id;
 }

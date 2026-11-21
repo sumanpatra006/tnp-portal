@@ -50,6 +50,8 @@ model Institution {
   studentAllowlist StudentAllowlist[]
   importJobs       ImportJob[]
   policy           PlacementPolicy?
+  subscription     Subscription?
+  invoices         Invoice[]
 
   @@map("institutions")
 }
@@ -172,6 +174,80 @@ model StudentAllowlist {
   @@unique([institutionId, email])
   @@index([departmentId])
   @@map("student_allowlist")
+}
+
+/// A product plan. Platform-wide reference data: it belongs to no institution.
+model Plan {
+  id            String         @id @default(cuid())
+  /// starter, growth, enterprise
+  code          String         @unique
+  name          String
+  /// { maxStudents, maxStaff, maxDrivesPerYear, features[] }; a null limit means no limit.
+  limits        Json
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  READ_ONLY
+  CANCELLED
+}
+
+/// The institution's current subscription; every institution has exactly one.
+model Subscription {
+  id                     String             @id @default(cuid())
+  institutionId          String             @unique
+  institution            Institution        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  planId                 String
+  plan                   Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  status                 SubscriptionStatus
+  trialEndsAt            DateTime?
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  /// The payment provider's id for this subscription, once one exists.
+  providerSubscriptionId String?            @unique
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  invoices Invoice[]
+
+  @@index([planId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+enum InvoiceStatus {
+  DUE
+  PAID
+  FAILED
+}
+
+model Invoice {
+  id                String        @id @default(cuid())
+  institutionId     String
+  institution       Institution   @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  subscriptionId    String
+  subscription      Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  /// The payment provider's id for this invoice or payment.
+  providerInvoiceId String?       @unique
+  amountPaise       Int
+  currency          String        @default("INR")
+  status            InvoiceStatus
+  issuedAt          DateTime
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([institutionId, issuedAt])
+  @@index([subscriptionId])
+  @@map("invoices")
 }
 
 /// One per institution: how many offers a student may hold, and the CTC tiers.

@@ -14,6 +14,9 @@ const MESSAGES: Record<string, string> = {
     'That code is not correct. Enter the newest code from your app, or an unused recovery code.',
   UNAUTHENTICATED: 'Your sign-in has expired. Start again.',
   TWO_FACTOR_SETUP_REQUIRED: 'Turn on two-factor sign-in to continue.',
+  SUBSCRIPTION_READ_ONLY:
+    'Your college’s plan is read-only, so nothing can be changed. An admin can renew it under Billing.',
+  FEATURE_NOT_IN_PLAN: 'Your college’s plan does not include this.',
   CONFLICT: 'This has already been done. Reload the page to see the latest state.',
   CSRF_TOKEN_INVALID: 'The page is out of date. Reload it and try again.',
   VALIDATION_FAILED: 'Some details are not valid. Check the highlighted fields.',

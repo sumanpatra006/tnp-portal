@@ -11,5 +11,6 @@ export * from './schemas/password.js';
 export * from './schemas/settings.js';
 export * from './schemas/users.js';
 export * from './statuses.js';
+export * from './domain/entitlements.js';
 export * from './domain/money.js';
 export * from './domain/stage.js';
