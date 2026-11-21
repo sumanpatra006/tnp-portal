@@ -1,4 +1,4 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, Role, type Gender, type VerificationStatus } from '@prisma/client';
 import { PASSWORD_HASH_PARAMS } from '@tnp/shared';
 import argon2 from 'argon2';
 
@@ -21,6 +21,241 @@ const roleName = (role: Role) =>
     .split('_')
     .map((w) => w[0] + w.slice(1).toLowerCase())
     .join(' ');
+
+const DEPARTMENTS = [
+  { code: 'CSE', name: 'Computer Science and Engineering', skills: ['Java', 'SQL', 'React'] },
+  { code: 'IT', name: 'Information Technology', skills: ['Python', 'Node.js', 'PostgreSQL'] },
+  {
+    code: 'ECE',
+    name: 'Electronics and Communication Engineering',
+    skills: ['Embedded C', 'MATLAB', 'VLSI'],
+  },
+  { code: 'ME', name: 'Mechanical Engineering', skills: ['AutoCAD', 'SolidWorks', 'ANSYS'] },
+] as const;
+
+// Clearly fake people: fixed names, `.test` emails, DEMO2026xxx registration numbers.
+const STUDENT_NAMES: [string, Gender][] = [
+  ['Aarav Mehta', 'MALE'],
+  ['Diya Iyer', 'FEMALE'],
+  ['Kabir Rao', 'MALE'],
+  ['Ananya Das', 'FEMALE'],
+  ['Vihaan Nair', 'MALE'],
+  ['Ishita Ghosh', 'FEMALE'],
+  ['Arjun Pillai', 'MALE'],
+  ['Meera Joshi', 'FEMALE'],
+  ['Rohan Kulkarni', 'MALE'],
+  ['Sanya Kapoor', 'FEMALE'],
+  ['Aditya Reddy', 'MALE'],
+  ['Kavya Menon', 'FEMALE'],
+  ['Dev Malhotra', 'MALE'],
+  ['Riya Sen', 'FEMALE'],
+  ['Krish Bhat', 'MALE'],
+  ['Tara Dutta', 'FEMALE'],
+  ['Yash Patil', 'MALE'],
+  ['Nisha Verma', 'FEMALE'],
+  ['Rahul Saxena', 'MALE'],
+  ['Pooja Hegde', 'FEMALE'],
+  ['Samar Chawla', 'MALE'],
+  ['Aditi Mishra', 'FEMALE'],
+  ['Neel Banerjee', 'MALE'],
+  ['Zoya Khan', 'FEMALE'],
+  ['Omkar Desai', 'MALE'],
+  ['Lavanya Shetty', 'FEMALE'],
+  ['Ishaan Gupta', 'MALE'],
+  ['Sneha Mohanty', 'FEMALE'],
+  ['Alex Fernandes', 'OTHER'],
+  ['Ritu Agarwal', 'UNDISCLOSED'],
+];
+
+const PROJECT_TITLES = [
+  'Campus event booking app',
+  'Library seat tracker',
+  'Smart irrigation controller',
+  'Expense splitter',
+  'Bus route planner',
+  'Attendance face check-in',
+];
+
+const SGPA_OFFSETS = [-0.3, 0.2, -0.1, 0.2, 0.1, -0.1];
+const clamp = (n: number) => Math.min(10, Math.max(4, n)).toFixed(2);
+const day = (iso: string, plusDays = 0) => new Date(Date.parse(iso) + plusDays * 86_400_000);
+
+/** Most verified, the rest spread over every other status. */
+function statusFor(i: number): VerificationStatus {
+  const slot = i % 10;
+  if (slot < 5) return 'VERIFIED';
+  if (slot < 7) return 'SUBMITTED';
+  if (slot < 9) return 'DRAFT';
+  return 'CHANGES_REQUESTED';
+}
+
+async function seedStudents(institutionId: string, slug: string) {
+  const departments = [];
+  for (const { code, name } of DEPARTMENTS) {
+    departments.push(
+      await prisma.department.upsert({
+        where: { institutionId_code: { institutionId, code } },
+        update: {},
+        create: { institutionId, code, name },
+      }),
+    );
+  }
+  const verifier = await prisma.user.findUniqueOrThrow({
+    where: { institutionId_email: { institutionId, email: `tnp-staff@${slug}.test` } },
+  });
+
+  let created = 0;
+  for (const [i, [name, gender]] of STUDENT_NAMES.entries()) {
+    const regNo = `DEMO2026${String(i + 1).padStart(3, '0')}`;
+    const email = `${regNo.toLowerCase()}@${slug}.test`;
+    const existing = await prisma.studentProfile.findUnique({
+      where: { institutionId_regNo: { institutionId, regNo } },
+    });
+    if (existing) continue;
+
+    const deptIndex = i % DEPARTMENTS.length;
+    const department = departments[deptIndex]!;
+    const status = statusFor(i);
+    const draft = status === 'DRAFT';
+    const cgpa = 6 + ((i * 7) % 36) / 10;
+    const activeBacklogs = cgpa < 6.8 ? (i % 3 === 0 ? 2 : 1) : 0;
+    const diploma = i % 6 === 5;
+    const semesters = diploma ? [3, 4, 5, 6] : [1, 2, 3, 4, 5, 6];
+    const owner = { institutionId };
+
+    await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: { institutionId, email, name, role: Role.STUDENT },
+      });
+      await tx.studentAllowlist.create({
+        data: {
+          institutionId,
+          regNo,
+          email,
+          name,
+          departmentId: department.id,
+          graduationYear: 2027,
+          claimedAt: new Date(),
+        },
+      });
+      const profile = await tx.studentProfile.create({
+        data: {
+          institutionId,
+          userId: user.id,
+          regNo,
+          departmentId: department.id,
+          graduationYear: 2027,
+          gender,
+          dateOfBirth: day('2004-01-01', i * 11),
+          cgpa: draft ? null : cgpa.toFixed(2),
+          activeBacklogs: draft ? 0 : activeBacklogs,
+          totalBacklogs: draft ? 0 : activeBacklogs + (i % 7 === 0 ? 1 : 0),
+          gapYears: i % 11 === 4 ? 1 : 0,
+          skills: draft ? [] : [...DEPARTMENTS[deptIndex]!.skills],
+          linkedinUrl: i % 2 === 0 ? `https://www.linkedin.com/in/${regNo.toLowerCase()}` : null,
+          githubUrl: i % 3 === 0 ? `https://github.com/${regNo.toLowerCase()}` : null,
+          profileCompleted: !draft,
+          verificationStatus: status,
+          verifiedById: status === 'VERIFIED' ? verifier.id : null,
+          verifiedAt: status === 'VERIFIED' ? day('2026-08-01', i) : null,
+          placementStatus: i === 20 ? 'OPTED_OUT' : 'UNPLACED',
+          optOutReason: i === 20 ? 'Higher studies' : null,
+          consentAt: new Date(),
+        },
+      });
+      const student = { ...owner, studentId: profile.id };
+
+      await tx.academicRecord.create({
+        data: {
+          ...student,
+          level: 'TENTH',
+          scoreType: 'PERCENTAGE',
+          score: (70 + (i % 25)).toFixed(2),
+          board: 'CBSE',
+          passingYear: 2021,
+        },
+      });
+      if (draft) return;
+      await tx.academicRecord.create({
+        data: diploma
+          ? {
+              ...student,
+              level: 'DIPLOMA',
+              scoreType: 'PERCENTAGE',
+              score: (65 + (i % 20)).toFixed(2),
+              board: 'State Board of Technical Education',
+              passingYear: 2024,
+            }
+          : {
+              ...student,
+              level: 'TWELFTH',
+              scoreType: 'PERCENTAGE',
+              score: (68 + ((i * 3) % 28)).toFixed(2),
+              board: 'State Board',
+              passingYear: 2023,
+            },
+      });
+      await tx.academicRecord.createMany({
+        data: semesters.map((semester) => ({
+          ...student,
+          level: 'UG_SEMESTER' as const,
+          semester,
+          scoreType: 'SGPA' as const,
+          score: clamp(cgpa + SGPA_OFFSETS[semester - 1]!),
+          board: 'Demo Technical University',
+          passingYear: 2023 + Math.ceil(semester / 2),
+        })),
+      });
+      await tx.project.create({
+        data: {
+          ...student,
+          title: PROJECT_TITLES[i % PROJECT_TITLES.length]!,
+          description: 'Course project built with a small team.',
+          techStack: [...DEPARTMENTS[deptIndex]!.skills].slice(0, 2),
+          startDate: day('2025-08-01'),
+          endDate: day('2025-11-30'),
+        },
+      });
+      if (i % 4 === 0) {
+        await tx.experience.create({
+          data: {
+            ...student,
+            type: 'INTERNSHIP',
+            title: 'Summer intern',
+            organisation: 'Example Labs Pvt Ltd',
+            startDate: day('2026-05-15'),
+            endDate: day('2026-07-15'),
+            technologies: [...DEPARTMENTS[deptIndex]!.skills].slice(1),
+          },
+        });
+      }
+      if (i % 5 === 0) {
+        await tx.certification.create({
+          data: {
+            ...student,
+            name: 'Foundations course',
+            issuer: 'Example Academy',
+            issuedAt: day('2026-03-10'),
+          },
+        });
+      }
+      // A verified student asking to correct a verified field, for the review queue.
+      if (status === 'VERIFIED' && i % 10 === 1) {
+        await tx.changeRequest.create({
+          data: {
+            ...student,
+            changes: { cgpa: { from: cgpa.toFixed(2), to: clamp(cgpa + 0.12) } },
+            reason: 'Revaluation result for semester 6.',
+          },
+        });
+      }
+    });
+    created++;
+  }
+  console.log(
+    `seeded ${slug}: ${created} student profiles across ${DEPARTMENTS.length} departments`,
+  );
+}
 
 async function main() {
   for (const { slug, name } of INSTITUTIONS) {
@@ -74,6 +309,8 @@ async function main() {
       });
     }
     console.log(`seeded ${slug}: CSE department and 3 allow-list students`);
+
+    if (slug === 'demo-college') await seedStudents(institution.id, slug);
   }
 
   // SUPER_ADMIN has no institution, and Postgres treats NULLs in the unique key as distinct,

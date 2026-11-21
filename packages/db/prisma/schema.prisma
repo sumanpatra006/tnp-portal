@@ -52,6 +52,13 @@ model Institution {
   policy           PlacementPolicy?
   subscription     Subscription?
   invoices         Invoice[]
+  studentProfiles  StudentProfile[]
+  academicRecords  AcademicRecord[]
+  documents        Document[]
+  experiences      Experience[]
+  projects         Project[]
+  certifications   Certification[]
+  changeRequests   ChangeRequest[]
 
   @@map("institutions")
 }
@@ -86,6 +93,7 @@ model User {
   refreshTokens      RefreshToken[]
   verificationTokens VerificationToken[]
   recoveryCodes      RecoveryCode[]
+  studentProfile     StudentProfile?
 
   @@unique([institutionId, email])
   @@index([institutionId, role])
@@ -151,6 +159,7 @@ model Department {
   updatedAt     DateTime    @updatedAt
 
   studentAllowlist StudentAllowlist[]
+  students         StudentProfile[]
 
   @@unique([institutionId, code])
   @@map("departments")
@@ -174,6 +183,251 @@ model StudentAllowlist {
   @@unique([institutionId, email])
   @@index([departmentId])
   @@map("student_allowlist")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNDISCLOSED
+}
+
+enum VerificationStatus {
+  DRAFT
+  SUBMITTED
+  VERIFIED
+  CHANGES_REQUESTED
+}
+
+enum DocStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum PlacementStatus {
+  UNPLACED
+  PLACED
+  OPTED_OUT
+}
+
+enum AcademicLevel {
+  TENTH
+  TWELFTH
+  DIPLOMA
+  UG_SEMESTER
+}
+
+enum ScoreType {
+  PERCENTAGE
+  CGPA
+  SGPA
+}
+
+enum DocType {
+  TENTH_MARKSHEET
+  TWELFTH_MARKSHEET
+  DIPLOMA_MARKSHEET
+  SEMESTER_MARKSHEET
+  IDENTITY_CARD
+  CERTIFICATE
+  PROFILE_PHOTO
+  OTHER
+}
+
+enum ExpType {
+  INTERNSHIP
+  APPRENTICESHIP
+  JOB
+  POSITION_OF_RESPONSIBILITY
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model StudentProfile {
+  id                 String             @id @default(cuid())
+  institutionId      String
+  institution        Institution        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  userId             String             @unique
+  user               User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  regNo              String
+  departmentId       String
+  department         Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  graduationYear     Int
+  gender             Gender?
+  dateOfBirth        DateTime?          @db.Date
+  photoKey           String?
+  cgpa               Decimal?           @db.Decimal(4, 2)
+  activeBacklogs     Int                @default(0)
+  totalBacklogs      Int                @default(0)
+  gapYears           Int                @default(0)
+  skills             String[]
+  linkedinUrl        String?
+  githubUrl          String?
+  portfolioUrl       String?
+  profileCompleted   Boolean            @default(false)
+  verificationStatus VerificationStatus @default(DRAFT)
+  verifiedById       String?
+  verifiedAt         DateTime?
+  placementStatus    PlacementStatus    @default(UNPLACED)
+  optOutReason       String?
+  consentAt          DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  deletedAt          DateTime?
+
+  academics      AcademicRecord[]
+  documents      Document[]
+  experiences    Experience[]
+  projects       Project[]
+  certifications Certification[]
+  changeRequests ChangeRequest[]
+
+  @@unique([institutionId, regNo])
+  @@index([institutionId, departmentId, graduationYear])
+  @@index([institutionId, verificationStatus])
+  @@index([departmentId])
+  @@map("student_profiles")
+}
+
+model AcademicRecord {
+  id            String         @id @default(cuid())
+  institutionId String
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  level         AcademicLevel
+  /// 0 for TENTH, TWELFTH and DIPLOMA.
+  semester      Int            @default(0)
+  scoreType     ScoreType
+  score         Decimal        @db.Decimal(5, 2)
+  /// Board or university.
+  board         String?
+  passingYear   Int
+  documentId    String?        @unique
+  document      Document?      @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([studentId, level, semester])
+  @@index([institutionId])
+  @@map("academic_records")
+}
+
+model Document {
+  id              String         @id @default(cuid())
+  institutionId   String
+  institution     Institution    @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId       String
+  student         StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  type            DocType
+  semester        Int?
+  storageKey      String
+  fileName        String
+  mimeType        String
+  sizeBytes       Int
+  status          DocStatus      @default(PENDING)
+  rejectionReason String?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  uploadedAt      DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  academicRecord AcademicRecord?
+  certification  Certification?
+
+  @@index([studentId, type])
+  @@index([institutionId, status])
+  @@map("documents")
+}
+
+model Experience {
+  id            String         @id @default(cuid())
+  institutionId String
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  type          ExpType
+  title         String
+  organisation  String
+  description   String?
+  startDate     DateTime       @db.Date
+  endDate       DateTime?      @db.Date
+  technologies  String[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([studentId])
+  @@index([institutionId])
+  @@map("experiences")
+}
+
+model Project {
+  id            String         @id @default(cuid())
+  institutionId String
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  title         String
+  description   String?
+  techStack     String[]
+  repoUrl       String?
+  liveUrl       String?
+  startDate     DateTime?      @db.Date
+  endDate       DateTime?      @db.Date
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([studentId])
+  @@index([institutionId])
+  @@map("projects")
+}
+
+model Certification {
+  id            String         @id @default(cuid())
+  institutionId String
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  name          String
+  issuer        String
+  issuedAt      DateTime?      @db.Date
+  credentialUrl String?
+  documentId    String?        @unique
+  document      Document?      @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([studentId])
+  @@index([institutionId])
+  @@map("certifications")
+}
+
+/// A student's request to change a verified field; T&P approves or rejects it.
+model ChangeRequest {
+  id            String         @id @default(cuid())
+  institutionId String
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  /// { field: { from, to } }
+  changes       Json
+  reason        String
+  status        RequestStatus  @default(PENDING)
+  reviewedById  String?
+  reviewedAt    DateTime?
+  reviewNote    String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([studentId, status])
+  @@index([institutionId, status])
+  @@map("change_requests")
 }
 
 /// A product plan. Platform-wide reference data: it belongs to no institution.

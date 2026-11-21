@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from './client.js';
-import { forTenant, scopeArgs, TENANT_KEY, TenantScopeError } from './tenant.js';
+import { forTenant, scopeArgs, TENANT_KEY, TenantScopeError, type TenantPrisma } from './tenant.js';
 import { createTestTenant, dropTenants, expectTenantIsolation } from './testing.js';
 
 const T = 'tenant-a';
@@ -143,6 +143,65 @@ describe('forTenant (database)', () => {
       update: (id) => db.user.update({ where: { id }, data: { name: 'Changed' } }),
       remove: (id) => db.user.delete({ where: { id } }),
     })));
+
+  const createStudent = async (db: TenantPrisma) => {
+    const dept = await db.department.create({
+      data: { code: 'IT', name: 'Information Technology' } as Prisma.DepartmentUncheckedCreateInput,
+    });
+    const user = await db.user.create({
+      data: { email: 'learner@example.test', name: 'Sample Learner', role: 'STUDENT' },
+    });
+    return db.studentProfile.create({
+      data: {
+        userId: user.id,
+        regNo: 'IT-001',
+        departmentId: dept.id,
+        graduationYear: 2027,
+      } as Prisma.StudentProfileUncheckedCreateInput,
+    });
+  };
+
+  it('isolates student profiles', () =>
+    expectTenantIsolation((db) => ({
+      create: () => createStudent(db),
+      read: (id) => db.studentProfile.findUnique({ where: { id } }),
+      update: (id) => db.studentProfile.update({ where: { id }, data: { gapYears: 3 } }),
+      remove: (id) => db.studentProfile.update({ where: { id }, data: { deletedAt: new Date() } }),
+    })));
+
+  it('isolates academic records', () =>
+    expectTenantIsolation((db) => ({
+      create: async () => {
+        const student = await createStudent(db);
+        return db.academicRecord.create({
+          data: {
+            studentId: student.id,
+            level: 'TENTH',
+            scoreType: 'PERCENTAGE',
+            score: '88.50',
+            passingYear: 2021,
+          } as Prisma.AcademicRecordUncheckedCreateInput,
+        });
+      },
+      read: (id) => db.academicRecord.findFirst({ where: { id } }),
+      update: (id) => db.academicRecord.update({ where: { id }, data: { score: '10.00' } }),
+      remove: (id) => db.academicRecord.delete({ where: { id } }),
+    })));
+
+  it('hides soft-deleted student profiles', async () => {
+    const id = await createTestTenant();
+    try {
+      const db = forTenant(id);
+      const student = await createStudent(db);
+      await db.studentProfile.update({
+        where: { id: student.id },
+        data: { deletedAt: new Date() },
+      });
+      expect(await db.studentProfile.findUnique({ where: { id: student.id } })).toBeNull();
+    } finally {
+      await dropTenants([id]);
+    }
+  });
 
   it('isolates audit log rows', () =>
     expectTenantIsolation((db) => ({
