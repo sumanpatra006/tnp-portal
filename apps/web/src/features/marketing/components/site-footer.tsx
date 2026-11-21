@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { BRAND_DESCRIPTION, BRAND_NAME } from '@/config/brand';
 import { LEGAL_NAV, LOGIN_HREF, PRIMARY_NAV, TRIAL_HREF, type NavLink } from '../nav';
 import { BrandMark } from './brand-mark';
+import { CookieSettingsButton } from './cookie-settings-button';
 
 const COLUMNS: { title: string; links: NavLink[] }[] = [
   { title: 'Product', links: PRIMARY_NAV.slice(0, 2) },
@@ -51,7 +52,10 @@ export function SiteFooter() {
           <p className="type-body-dense text-ink-muted">
             © {new Date().getFullYear()} {BRAND_NAME}
           </p>
-          <ThemeToggle />
+          <div className="flex items-center gap-4">
+            <CookieSettingsButton className={link} />
+            <ThemeToggle />
+          </div>
         </div>
       </div>
     </footer>

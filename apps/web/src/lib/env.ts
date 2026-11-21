@@ -9,12 +9,17 @@ const parsed = z
     NEXT_PUBLIC_SHOWCASE: z.enum(['true', 'false']).default('false'),
     // Cloudflare's always-pass test key; the API refuses its matching test secret in production.
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).default('1x00000000000000000000AA'),
+    // Unset turns website analytics off; it still runs only after cookie consent.
+    NEXT_PUBLIC_POSTHOG_KEY: z.string().min(1).optional(),
+    NEXT_PUBLIC_POSTHOG_HOST: z.url().default('https://us.i.posthog.com'),
   })
   .safeParse({
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_SHOWCASE: process.env.NEXT_PUBLIC_SHOWCASE,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+    NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+    NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
   });
 
 if (!parsed.success) {

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Analytics } from '@/features/marketing/components/analytics';
+import { CookieBanner } from '@/features/marketing/components/cookie-banner';
 import { JsonLd } from '@/features/marketing/components/json-ld';
 import { SiteFooter } from '@/features/marketing/components/site-footer';
 import { SiteHeader } from '@/features/marketing/components/site-header';
@@ -18,6 +20,8 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
       </main>
       <SiteFooter />
       <JsonLd />
+      <CookieBanner />
+      <Analytics />
     </div>
   );
 }
