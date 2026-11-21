@@ -29,7 +29,7 @@ const locked = (fields?: string[]) =>
     fields ? { fields } : undefined,
   );
 const invalid = (field: string, message: string) =>
-  new AppError('VALIDATION_FAILED', 400, message, { fieldErrors: { [field]: [message] } });
+  new AppError('VALIDATION_FAILED', 400, message, [{ path: field, message }]);
 const duplicate = () =>
   new AppError('CONFLICT', 409, 'You have already added this, or that document is in use.');
 

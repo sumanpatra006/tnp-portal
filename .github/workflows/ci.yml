@@ -37,11 +37,11 @@ jobs:
       REDIS_URL: redis://localhost:6379
       NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
       TURBO_TELEMETRY_DISABLED: 1
-      # The API needs storage settings to start; no e2e test uploads a file.
+      # SeaweedFS from docker-compose.yml, started before the e2e tests (they upload files).
       S3_ENDPOINT: http://localhost:8333
-      S3_BUCKET: tnp-ci
-      S3_ACCESS_KEY_ID: ci
-      S3_SECRET_ACCESS_KEY: ci-secret
+      S3_BUCKET: tnp-local
+      S3_ACCESS_KEY_ID: tnp-local
+      S3_SECRET_ACCESS_KEY: tnp-local-secret
 
     steps:
       - uses: actions/checkout@v7
@@ -75,6 +75,11 @@ jobs:
           | grep -E '^[A-Z_]+='
           | sed -E 's/^([A-Z_]+)="(.*)"$/\1=\2/'
           >> "$GITHUB_ENV"
+
+      - name: Start object storage
+        run: |
+          docker compose up -d --wait seaweedfs
+          docker compose run --rm seaweedfs-setup
 
       - name: Install Playwright browser
         run: pnpm --filter @tnp/web exec playwright install --with-deps chromium

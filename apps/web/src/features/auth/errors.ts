@@ -20,6 +20,11 @@ const MESSAGES: Record<string, string> = {
   CONFLICT: 'This has already been done. Reload the page to see the latest state.',
   CSRF_TOKEN_INVALID: 'The page is out of date. Reload it and try again.',
   VALIDATION_FAILED: 'Some details are not valid. Check the highlighted fields.',
+  FIELD_LOCKED: 'This is verified. Use “Request change” to ask T&P to change it.',
+  PROFILE_INCOMPLETE: 'Your profile is not complete yet. Finish the missing items first.',
+  INVALID_TRANSITION: 'This changed meanwhile. Reload the page to see the latest state.',
+  FILE_INVALID: 'That file cannot be used. Upload it again as a PDF, JPG or PNG.',
+  NOT_FOUND: 'This no longer exists. Reload the page.',
 };
 
 const FALLBACK = 'Something went wrong on our side. Try again in a moment.';

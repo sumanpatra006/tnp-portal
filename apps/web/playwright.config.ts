@@ -40,5 +40,16 @@ export default defineConfig({
       cwd: '../..',
       timeout: 120_000,
     },
+    // Uploads are checked by the worker. Locally it runs with `pnpm dev`.
+    ...(ci
+      ? [
+          {
+            command: 'pnpm --filter @tnp/worker start',
+            wait: { stdout: /worker started/ },
+            cwd: '../..',
+            timeout: 120_000,
+          },
+        ]
+      : []),
   ],
 });
