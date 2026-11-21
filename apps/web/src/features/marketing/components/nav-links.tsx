@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@tnp/ui';
+import { cn } from '@tnp/ui/lib/utils';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { NavLink } from '../nav';

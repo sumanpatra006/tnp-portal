@@ -1,15 +1,15 @@
 'use client';
 
+import { Button } from '@tnp/ui/components/button';
 import {
-  Button,
-  cn,
   Sheet,
   SheetClose,
   SheetContent,
   SheetDescription,
   SheetTitle,
   SheetTrigger,
-} from '@tnp/ui';
+} from '@tnp/ui/components/sheet';
+import { cn } from '@tnp/ui/lib/utils';
 import { MenuIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';

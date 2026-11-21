@@ -1,4 +1,4 @@
-import { StoleStatusColumn } from '@tnp/ui';
+import { StoleStatusColumn } from '@tnp/ui/components/stole';
 import Link from 'next/link';
 import { BRAND_NAME } from '@/config/brand';
 

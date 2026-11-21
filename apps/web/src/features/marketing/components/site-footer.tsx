@@ -1,4 +1,4 @@
-import { ThemeToggle } from '@tnp/ui';
+import { ThemeToggle } from '@tnp/ui/components/theme-toggle';
 import Link from 'next/link';
 import { BRAND_DESCRIPTION, BRAND_NAME } from '@/config/brand';
 import { LEGAL_NAV, LOGIN_HREF, PRIMARY_NAV, TRIAL_HREF, type NavLink } from '../nav';

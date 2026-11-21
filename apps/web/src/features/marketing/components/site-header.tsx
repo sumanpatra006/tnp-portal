@@ -1,4 +1,4 @@
-import { Button } from '@tnp/ui';
+import { Button } from '@tnp/ui/components/button';
 import Link from 'next/link';
 import { LOGIN_HREF, PRIMARY_NAV, TRIAL_HREF } from '../nav';
 import { BrandMark } from './brand-mark';
