@@ -65,6 +65,12 @@ jobs:
       - run: pnpm build
 
       # End-to-end: the built API and web app against the seeded test database.
+      # Storage first: the seed puts sample photos and marksheets into it.
+      - name: Start object storage
+        run: |
+          docker compose up -d --wait seaweedfs
+          docker compose run --rm seaweedfs-setup
+
       - name: Seed demo data
         run: pnpm db:seed
 
@@ -75,11 +81,6 @@ jobs:
           | grep -E '^[A-Z_]+='
           | sed -E 's/^([A-Z_]+)="(.*)"$/\1=\2/'
           >> "$GITHUB_ENV"
-
-      - name: Start object storage
-        run: |
-          docker compose up -d --wait seaweedfs
-          docker compose run --rm seaweedfs-setup
 
       - name: Install Playwright browser
         run: pnpm --filter @tnp/web exec playwright install --with-deps chromium

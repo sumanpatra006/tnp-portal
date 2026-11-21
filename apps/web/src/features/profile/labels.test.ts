@@ -4,6 +4,7 @@ import {
   MAX_SEMESTER,
   PROFILE_REQUIREMENTS,
   UPLOAD_MAX_BYTES,
+  VERIFICATION_STATUSES,
 } from '@tnp/shared';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,7 @@ import {
   GENDER_OPTIONS,
   REQUIREMENTS,
   SEMESTERS,
+  STATUS_LABEL,
   UPLOAD_LIMIT_BYTES,
 } from './labels';
 
@@ -21,5 +23,6 @@ describe('profile builder constants', () => {
     expect(REQUIREMENTS).toEqual([...PROFILE_REQUIREMENTS]);
     expect(UPLOAD_LIMIT_BYTES).toBe(UPLOAD_MAX_BYTES);
     expect(SEMESTERS).toBe(MAX_SEMESTER);
+    expect(Object.keys(STATUS_LABEL)).toEqual([...VERIFICATION_STATUSES]);
   });
 });

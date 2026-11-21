@@ -90,6 +90,13 @@ type DataTableProps<TData extends RowData> = {
   toolbar?: ReactNode;
   /** Enables row selection; receives the selected rows on this page. */
   bulkActions?: (selected: TData[], clearSelection: () => void) => ReactNode;
+  /** The row open in a side panel: tinted and marked aria-current. */
+  activeRowId?: string;
+  /**
+   * Opens a row when it is clicked outside its controls. A mouse convenience only: the row must
+   * also offer a real button or link for keyboard users.
+   */
+  onRowClick?: (row: TData) => void;
 };
 
 const metaOf = (meta: unknown) => (meta ?? {}) as DataTableColumnMeta;
@@ -138,6 +145,8 @@ function DataTable<TData extends RowData>({
   error,
   toolbar,
   bulkActions,
+  activeRowId,
+  onRowClick,
 }: DataTableProps<TData>) {
   const selectable = bulkActions !== undefined;
   const allColumns = useMemo(
@@ -299,10 +308,22 @@ function DataTable<TData extends RowData>({
                     <tr
                       role="row"
                       key={row.id}
+                      data-row-id={row.id}
                       data-state={row.getIsSelected() ? 'selected' : undefined}
+                      aria-current={activeRowId === row.id || undefined}
+                      onClick={
+                        onRowClick &&
+                        ((event) => {
+                          const target = event.target as HTMLElement;
+                          if (!target.closest('button, a, input, [role="checkbox"]')) {
+                            onRowClick(row.original);
+                          }
+                        })
+                      }
                       className={cn(
-                        'border-b border-line last:border-0 not-data-[state=selected]:hover:bg-accent data-[state=selected]:bg-selected',
+                        'border-b border-line last:border-0 not-data-[state=selected]:hover:bg-accent data-[state=selected]:bg-selected aria-[current=true]:bg-selected',
                         'max-md:grid max-md:gap-2 max-md:rounded-sheet max-md:border max-md:p-4 max-md:last:border',
+                        onRowClick && 'cursor-pointer',
                       )}
                     >
                       {row.getVisibleCells().map((cell, index) => {

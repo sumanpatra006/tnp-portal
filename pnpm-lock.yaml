@@ -330,6 +330,9 @@ importers:
         specifier: ^6
         version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
     devDependencies:
+      '@aws-sdk/client-s3':
+        specifier: ^3
+        version: 3.1175.0
       '@tnp/config':
         specifier: workspace:*
         version: link:../config

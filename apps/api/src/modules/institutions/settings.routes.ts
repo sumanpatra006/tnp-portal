@@ -10,7 +10,7 @@ import {
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { cookieAuth, errors, json, registry } from '../../config/openapi.js';
-import { authorize } from '../../middleware/authorize.js';
+import { authorize, authorizeAny } from '../../middleware/authorize.js';
 import { tenantContext } from '../../middleware/tenantContext.js';
 import { validate } from '../../middleware/validate.js';
 import type { SettingsController } from './settings.controller.js';
@@ -100,11 +100,18 @@ export function settingsRoutes(c: SettingsController, authenticate: RequestHandl
   institution.patch('/', validate({ body: updateInstitutionSchema }), c.updateInstitution);
 
   const departments = Router();
-  departments.use(authenticate, tenantContext, authorize('department:manage'));
-  departments.get('/', c.departments);
-  departments.post('/', validate({ body: createDepartmentSchema }), c.createDepartment);
+  departments.use(authenticate, tenantContext);
+  // Staff who work with students filter by department, so reading needs only student:read.
+  departments.get('/', authorizeAny('department:manage', 'student:read'), c.departments);
+  departments.post(
+    '/',
+    authorize('department:manage'),
+    validate({ body: createDepartmentSchema }),
+    c.createDepartment,
+  );
   departments.patch(
     '/:id',
+    authorize('department:manage'),
     validate({ params: departmentIdParams, body: updateDepartmentSchema }),
     c.updateDepartment,
   );

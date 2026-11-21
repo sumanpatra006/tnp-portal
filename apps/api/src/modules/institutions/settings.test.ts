@@ -73,13 +73,21 @@ describe('institution settings', () => {
     }
   });
 
-  it('is for college admins only', async () => {
+  it('is for college admins only; staff may only read the departments', async () => {
     const staff = await makeUser(collegeA.id, { role: 'TNP_STAFF' });
     const browser = new Browser(app);
     await browser.signIn(staff, collegeA.slug);
-    for (const path of ['/api/v1/institution', '/api/v1/departments', '/api/v1/policy']) {
+    for (const path of ['/api/v1/institution', '/api/v1/policy']) {
       expect((await browser.send('get', path)).status, path).toBe(403);
     }
+    expect((await browser.send('get', '/api/v1/departments')).status).toBe(200);
+    const add = await browser.send('post', '/api/v1/departments', { code: 'X', name: 'X' });
+    expect(add.status).toBe(403);
+
+    const student = await makeUser(collegeA.id, { role: 'STUDENT' });
+    const studentBrowser = new Browser(app);
+    await studentBrowser.signIn(student, collegeA.slug);
+    expect((await studentBrowser.send('get', '/api/v1/departments')).status).toBe(403);
   });
 });
 

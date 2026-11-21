@@ -1,6 +1,7 @@
 import { PrismaClient, Role, type Gender, type VerificationStatus } from '@prisma/client';
 import { PASSWORD_HASH_PARAMS } from '@tnp/shared';
 import argon2 from 'argon2';
+import { fileId, putFile, SAMPLE_PHOTO, samplePdf } from './seed-files';
 
 const prisma = new PrismaClient();
 
@@ -80,10 +81,10 @@ const SGPA_OFFSETS = [-0.3, 0.2, -0.1, 0.2, 0.1, -0.1];
 const clamp = (n: number) => Math.min(10, Math.max(4, n)).toFixed(2);
 const day = (iso: string, plusDays = 0) => new Date(Date.parse(iso) + plusDays * 86_400_000);
 
-/** Most verified, the rest spread over every other status. */
+/** 12 waiting for review (a full queue to work through), 9 verified, the rest in between. */
 function statusFor(i: number): VerificationStatus {
   const slot = i % 10;
-  if (slot < 5) return 'VERIFIED';
+  if (slot < 3) return 'VERIFIED';
   if (slot < 7) return 'SUBMITTED';
   if (slot < 9) return 'DRAFT';
   return 'CHANGES_REQUESTED';
@@ -258,6 +259,112 @@ async function seedStudents(institutionId: string, slug: string) {
   );
 }
 
+/**
+ * Every submitted, sent-back or verified demo student gets a photo and their 10th and 12th (or
+ * diploma) marksheets as real files in storage, so their profiles are complete and the review
+ * queue has documents to open. Students who already have documents are left alone.
+ */
+async function seedStudentFiles(institutionId: string, slug: string) {
+  const profiles = await prisma.studentProfile.findMany({
+    where: {
+      institutionId,
+      regNo: { startsWith: 'DEMO2026' },
+      verificationStatus: { not: 'DRAFT' },
+      documents: { none: {} },
+    },
+    include: { user: true, academics: { select: { level: true } } },
+  });
+  if (profiles.length === 0) return;
+  const verifier = await prisma.user.findUniqueOrThrow({
+    where: { institutionId_email: { institutionId, email: `tnp-staff@${slug}.test` } },
+  });
+
+  try {
+    for (const p of profiles) {
+      const verified = p.verificationStatus === 'VERIFIED';
+      const second = p.academics.some((a) => a.level === 'DIPLOMA')
+        ? ('DIPLOMA_MARKSHEET' as const)
+        : ('TWELFTH_MARKSHEET' as const);
+      const files = [
+        { purpose: 'PROFILE_PHOTO' as const, type: null, body: SAMPLE_PHOTO, mime: 'image/jpeg' },
+        ...(['TENTH_MARKSHEET', second] as const).map((type) => ({
+          purpose: 'STUDENT_DOCUMENT' as const,
+          type,
+          mime: 'application/pdf',
+          body: samplePdf([
+            'Sample data - not a real marksheet',
+            `${type === 'TENTH_MARKSHEET' ? '10th' : second === 'DIPLOMA_MARKSHEET' ? 'Diploma' : '12th'} marksheet`,
+            `${p.user.name}, ${p.regNo}`,
+          ]),
+        })),
+      ];
+      const stored = files.map((f) => {
+        const id = fileId();
+        const segment = f.purpose === 'PROFILE_PHOTO' ? 'profile-photo' : 'student-document';
+        return { ...f, id, storageKey: `${institutionId}/${segment}/${id}` };
+      });
+      for (const f of stored) {
+        await putFile(f.storageKey, f.body, f.mime);
+      }
+
+      await prisma.$transaction(async (tx) => {
+        for (const f of stored) {
+          const fileName = f.type ? `${f.type.toLowerCase()}.pdf` : 'photo.jpg';
+          await tx.upload.create({
+            data: {
+              id: f.id,
+              institutionId,
+              storageKey: f.storageKey,
+              purpose: f.purpose,
+              fileName,
+              mimeType: f.mime,
+              sizeBytes: f.body.length,
+              status: 'READY',
+              createdById: p.userId,
+            },
+          });
+          if (!f.type) continue;
+          await tx.document.create({
+            data: {
+              institutionId,
+              studentId: p.id,
+              type: f.type,
+              storageKey: f.storageKey,
+              fileName,
+              mimeType: f.mime,
+              sizeBytes: f.body.length,
+              status: verified ? 'VERIFIED' : 'PENDING',
+              verifiedById: verified ? verifier.id : null,
+              verifiedAt: verified ? p.verifiedAt : null,
+            },
+          });
+        }
+        const photo = stored.find((f) => f.purpose === 'PROFILE_PHOTO');
+        await tx.studentProfile.update({
+          where: { id: p.id },
+          data: { photoKey: photo?.storageKey ?? null, profileCompleted: true },
+        });
+        if (p.verificationStatus === 'CHANGES_REQUESTED') {
+          await tx.verificationEvent.create({
+            data: {
+              institutionId,
+              studentId: p.id,
+              fromStatus: 'SUBMITTED',
+              toStatus: 'CHANGES_REQUESTED',
+              actorId: verifier.id,
+              note: 'Sample data: upload a clearer scan of your 12th marksheet.',
+            },
+          });
+        }
+      });
+    }
+    console.log(`seeded ${slug}: photos and marksheets for ${profiles.length} students`);
+  } catch (err) {
+    // Storage is optional for most local work; the rest of the seed still stands.
+    console.warn(`skipped student files: storage not reachable (${String(err)})`);
+  }
+}
+
 async function main() {
   for (const { slug, name } of INSTITUTIONS) {
     const institution = await prisma.institution.upsert({
@@ -344,7 +451,10 @@ async function main() {
     }
     console.log(`seeded ${slug}: CSE department and 3 allow-list students`);
 
-    if (slug === 'demo-college') await seedStudents(institution.id, slug);
+    if (slug === 'demo-college') {
+      await seedStudents(institution.id, slug);
+      await seedStudentFiles(institution.id, slug);
+    }
   }
 
   // SUPER_ADMIN has no institution, and Postgres treats NULLs in the unique key as distinct,
