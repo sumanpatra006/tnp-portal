@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Logger } from 'pino';
 import type { Mailer } from './config/mailer.js';
-import type { BillingQueue, FileQueue, ImportQueue } from './config/queue.js';
+import type { BillingQueue, DriveQueue, FileQueue, ImportQueue } from './config/queue.js';
 import type { Razorpay } from './config/razorpay.js';
 import type { Storage } from './config/storage.js';
 import { createFilesModule } from './modules/files/index.js';
@@ -12,6 +12,7 @@ import { createAuditModule, createAuditService } from './modules/audit/index.js'
 import { createAuthModule } from './modules/auth/index.js';
 import { createBillingModule } from './modules/billing/index.js';
 import { createCompaniesModule } from './modules/companies/index.js';
+import { createDrivesModule } from './modules/drives/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createPlatformModule } from './modules/platform/index.js';
@@ -32,6 +33,7 @@ export type ApiDeps = {
   importQueue: ImportQueue;
   billingQueue: BillingQueue;
   fileQueue: FileQueue;
+  driveQueue: DriveQueue;
   razorpay: Razorpay;
   webOrigin: string;
   logger: Logger;
@@ -75,6 +77,17 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/policy', institutions.policy);
   const companies = createCompaniesModule({ ...auth, audit });
   router.use('/companies', companies.router);
+  router.use(
+    '/drives',
+    createDrivesModule({
+      ...deps,
+      ...auth,
+      audit,
+      companies: companies.service,
+      settings: institutions.settings,
+      students: students.service,
+    }).router,
+  );
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   return { api: router, webhooks: billing.webhooks };

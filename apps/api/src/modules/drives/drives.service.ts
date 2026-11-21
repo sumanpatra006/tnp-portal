@@ -1,0 +1,292 @@
+import type { TenantPrisma } from '@tnp/db';
+import {
+  DRIVE_JOB_NAMES,
+  ELIGIBILITY_REASON_CODES,
+  driveCtcPaise,
+  driveTransition,
+  evaluateEligibility,
+  publishProblems,
+  SCHEDULE_EDITABLE,
+  type CreateDriveInput,
+  type DriveEventName,
+  type DriveListItem,
+  type DriveQuery,
+  type DriveStatus,
+  type EligibilityReasonCode,
+  type EligibleCount,
+  type Paginated,
+  type UpdateDriveInput,
+} from '@tnp/shared';
+import type { DriveQueue } from '../../config/queue.js';
+import { AppError } from '../../utils/AppError.js';
+import type { AuditService } from '../audit/index.js';
+import type { CompaniesService } from '../companies/index.js';
+import type { SettingsService } from '../institutions/settings.service.js';
+import type { StudentsService } from '../students/students.service.js';
+import { toDrive, toDriveListItem } from './drives.dto.js';
+import { createDrivesRepository, type DriveFields, type DriveRow } from './drives.repository.js';
+
+type Actor = { id: string; institutionId: string | null };
+
+const notFound = () => new AppError('NOT_FOUND', 404, 'Drive not found.');
+const moved = () =>
+  new AppError('INVALID_TRANSITION', 409, 'This drive changed meanwhile. Reload and try again.');
+const invalid = (path: string, message: string) =>
+  new AppError('VALIDATION_FAILED', 400, message, [{ path, message }]);
+
+/** Fields each status still lets T&P change; a draft can change everything. */
+const EDITABLE: Partial<Record<DriveStatus, ReadonlySet<string>>> = {
+  PUBLISHED: new Set(['registrationOpensAt', 'registrationClosesAt']),
+  REGISTRATION_OPEN: new Set(['registrationClosesAt']),
+};
+
+const toDate = (v: string | null | undefined) =>
+  v === undefined ? undefined : v === null ? null : new Date(v);
+
+/** The stored columns for a drive's own fields (job profiles and rounds are separate). */
+function fields(input: UpdateDriveInput): DriveFields {
+  const {
+    jobProfiles: _p,
+    rounds: _r,
+    registrationOpensAt,
+    registrationClosesAt,
+    eligibility,
+    ...rest
+  } = input;
+  return {
+    ...rest,
+    ...(eligibility ? { eligibility } : {}),
+    registrationOpensAt: toDate(registrationOpensAt),
+    registrationClosesAt: toDate(registrationClosesAt),
+  };
+}
+
+/** Drives: drafts, lifecycle transitions, scheduled registration and the eligible count. */
+export function createDrivesService(deps: {
+  audit: Pick<AuditService, 'record'>;
+  driveQueue: DriveQueue;
+  companies: Pick<CompaniesService, 'get'>;
+  settings: Pick<SettingsService, 'policy'>;
+  students: Pick<StudentsService, 'eligibilityPool'>;
+  now?: () => Date;
+}) {
+  const now = deps.now ?? (() => new Date());
+  const repo = createDrivesRepository;
+  const record =
+    (actor: Actor, action: string, entityId: string) => (before: unknown, after?: unknown) =>
+      deps.audit.record({
+        institutionId: actor.institutionId,
+        actorId: actor.id,
+        action,
+        entityType: 'Drive',
+        entityId,
+        before,
+        after,
+      });
+
+  const load = async (db: TenantPrisma, id: string) => {
+    const row = await repo(db).find(id);
+    if (!row) throw notFound();
+    return row;
+  };
+
+  const checkCompany = async (db: TenantPrisma, companyId: string) => {
+    try {
+      await deps.companies.get(db, companyId);
+    } catch (err) {
+      if (err instanceof AppError && err.code === 'NOT_FOUND') {
+        throw invalid('companyId', 'Choose a company from your directory.');
+      }
+      throw err;
+    }
+  };
+
+  /**
+   * Queues registration to open and close on time. Job ids carry the time, so a changed date
+   * adds a new job and the old one finds the drive no longer matches and does nothing.
+   */
+  const schedule = async (row: DriveRow) => {
+    const payload = (at: Date) => ({
+      institutionId: row.institutionId,
+      driveId: row.id,
+      at: at.getTime(),
+    });
+    const delay = (at: Date) => at.getTime() - now().getTime();
+    if (row.status === 'PUBLISHED' && row.registrationOpensAt) {
+      const p = payload(row.registrationOpensAt);
+      await deps.driveQueue.add(
+        DRIVE_JOB_NAMES.open,
+        p,
+        `drive-open-${row.id}-${p.at}`,
+        delay(row.registrationOpensAt),
+      );
+    }
+    if (SCHEDULE_EDITABLE.has(row.status) && row.registrationClosesAt) {
+      const p = payload(row.registrationClosesAt);
+      await deps.driveQueue.add(
+        DRIVE_JOB_NAMES.close,
+        p,
+        `drive-close-${row.id}-${p.at}`,
+        delay(row.registrationClosesAt),
+      );
+    }
+  };
+
+  return {
+    async list(db: TenantPrisma, query: DriveQuery): Promise<Paginated<DriveListItem>> {
+      const rows = await repo(db).list(query);
+      const page = rows.slice(0, query.limit);
+      return {
+        data: page.map(toDriveListItem),
+        nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
+      };
+    },
+
+    get: async (db: TenantPrisma, id: string) => toDrive(await load(db, id)),
+
+    async create(db: TenantPrisma, actor: Actor, input: CreateDriveInput) {
+      await checkCompany(db, input.companyId);
+      const row = await repo(db).create(
+        { ...fields(input), companyId: input.companyId, title: input.title, createdById: actor.id },
+        { jobProfiles: input.jobProfiles, rounds: input.rounds },
+        (id) => record(actor, 'drive.create', id)(undefined, input),
+      );
+      return toDrive(row);
+    },
+
+    async update(db: TenantPrisma, actor: Actor, id: string, input: UpdateDriveInput) {
+      const current = await load(db, id);
+      if (current.status !== 'DRAFT') {
+        const allowed = EDITABLE[current.status];
+        const blocked = Object.keys(input).filter((k) => !allowed?.has(k));
+        if (blocked.length > 0) {
+          throw new AppError(
+            'DRIVE_NOT_EDITABLE',
+            409,
+            allowed
+              ? 'Once a drive is published, only its registration dates can change.'
+              : 'This drive can no longer be changed.',
+            { fields: blocked },
+          );
+        }
+        // Dates sent alone are checked against the ones kept.
+        const opens = toDate(input.registrationOpensAt) ?? current.registrationOpensAt;
+        const closes = toDate(input.registrationClosesAt) ?? current.registrationClosesAt;
+        if (!opens || !closes)
+          throw invalid('registrationClosesAt', 'A published drive needs both dates.');
+        if (closes <= opens)
+          throw invalid('registrationClosesAt', 'Registration has to close after it opens.');
+        if (closes <= now())
+          throw invalid('registrationClosesAt', 'Choose a closing time in the future.');
+      }
+      if (input.companyId) await checkCompany(db, input.companyId);
+
+      const row = await repo(db).update(
+        id,
+        current.status,
+        fields(input),
+        { jobProfiles: input.jobProfiles, rounds: input.rounds },
+        (before) => record(actor, 'drive.update', id)(toDrive(before), input),
+      );
+      if (!row) throw moved();
+      if (input.registrationOpensAt !== undefined || input.registrationClosesAt !== undefined) {
+        await schedule(row);
+      }
+      return toDrive(row);
+    },
+
+    async remove(db: TenantPrisma, actor: Actor, id: string) {
+      const current = await load(db, id);
+      if (current.status !== 'DRAFT') {
+        throw new AppError(
+          'DRIVE_NOT_EDITABLE',
+          409,
+          'Only drafts can be deleted. Cancel the drive instead.',
+        );
+      }
+      const removed = await repo(db).removeDraft(id, (before) =>
+        record(actor, 'drive.delete', id)(before),
+      );
+      if (!removed) throw moved();
+    },
+
+    /** A lifecycle action by T&P. */
+    async act(db: TenantPrisma, actor: Actor, id: string, event: DriveEventName) {
+      const current = await load(db, id);
+      const to = driveTransition(current.status, event);
+      if (!to) {
+        throw new AppError(
+          'INVALID_TRANSITION',
+          409,
+          'This drive cannot do that in its current state.',
+          {
+            status: current.status,
+            event,
+          },
+        );
+      }
+      if (event === 'PUBLISH') {
+        const problems = publishProblems(
+          {
+            type: current.type,
+            description: current.description,
+            jobProfiles: current.jobProfiles.map((p) => ({
+              ctcPaise: p.ctcPaise === null ? null : Number(p.ctcPaise),
+            })),
+            registrationOpensAt: current.registrationOpensAt?.toISOString() ?? null,
+            registrationClosesAt: current.registrationClosesAt?.toISOString() ?? null,
+          },
+          now(),
+        );
+        if (problems.length > 0) {
+          throw new AppError('DRIVE_INCOMPLETE', 409, 'The drive is not ready to publish.', {
+            problems,
+          });
+        }
+      }
+      const row = await repo(db).transition(id, current.status, to, event, actor.id, (before) =>
+        record(actor, `drive.${event.toLowerCase()}`, id)(before, { status: to }),
+      );
+      if (!row) throw moved();
+      if (event === 'PUBLISH') await schedule(row);
+      return toDrive(row);
+    },
+
+    /** How many verified students pass the drive's rules, and the most common reasons not. */
+    async eligibleCount(db: TenantPrisma, id: string): Promise<EligibleCount> {
+      const drive = toDrive(await load(db, id));
+      const [policy, pool] = await Promise.all([
+        deps.settings.policy(db),
+        deps.students.eligibilityPool(db),
+      ]);
+      const ctc = driveCtcPaise(drive.jobProfiles);
+      const counts = new Map<EligibilityReasonCode, number>();
+      let eligible = 0;
+      for (const student of pool) {
+        // Offers arrive with applications; until then nobody holds one.
+        const result = evaluateEligibility(student.profile, drive.eligibility, policy, {
+          placementStatus: student.placementStatus,
+          offerCount: 0,
+          acceptedCtcPaise: null,
+          driveCtcPaise: ctc,
+        });
+        if (result.eligible) eligible += 1;
+        for (const r of result.reasons) counts.set(r.code, (counts.get(r.code) ?? 0) + 1);
+      }
+      return {
+        eligible,
+        total: pool.length,
+        reasons: [...counts]
+          .map(([code, count]) => ({ code, count }))
+          // Ties in rule order, so the list does not depend on row order.
+          .sort(
+            (a, b) =>
+              b.count - a.count ||
+              ELIGIBILITY_REASON_CODES.indexOf(a.code) - ELIGIBILITY_REASON_CODES.indexOf(b.code),
+          ),
+      };
+    },
+  };
+}
+
+export type DrivesService = ReturnType<typeof createDrivesService>;

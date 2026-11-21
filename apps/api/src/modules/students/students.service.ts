@@ -2,6 +2,8 @@ import type { TenantPrisma } from '@tnp/db';
 import {
   LOCKED_PROFILE_FIELDS,
   profileCompleteness,
+  schoolPercentages,
+  type EligibilityProfile,
   type AcademicRecordInput,
   type AttachDocumentInput,
   type CertificationInput,
@@ -133,6 +135,25 @@ export function createStudentsService(deps: {
 
   return {
     get: fresh,
+
+    /** Verified students as drive eligibility sees them. */
+    async eligibilityPool(db: Db) {
+      const rows = await repo(db).verifiedForEligibility();
+      return rows.map((r) => ({
+        id: r.id,
+        placementStatus: r.placementStatus,
+        profile: {
+          departmentId: r.departmentId,
+          graduationYear: r.graduationYear,
+          gender: r.gender,
+          cgpa: r.cgpa?.toString() ?? null,
+          activeBacklogs: r.activeBacklogs,
+          totalBacklogs: r.totalBacklogs,
+          gapYears: r.gapYears,
+          ...schoolPercentages(r.academics.map((a) => ({ ...a, score: a.score.toString() }))),
+        } satisfies EligibilityProfile,
+      }));
+    },
 
     /** Staff view of any student of the college. */
     async getById(db: Db, id: string) {

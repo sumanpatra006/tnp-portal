@@ -5,6 +5,7 @@ import { pino } from 'pino';
 import { loadEnv } from './env.js';
 import { createMailer } from './mailer.js';
 import { createBillingProcessor } from './processors/billing.js';
+import { createDriveProcessor } from './processors/drive.js';
 import { createFileProcessor } from './processors/files.js';
 import { createImportProcessor } from './processors/import.js';
 import { createStorage } from './storage.js';
@@ -55,6 +56,7 @@ const workers = [
   new Worker(QUEUES.system, createSystemProcessor(logger), { connection }),
   new Worker(QUEUES.import, createImportProcessor({ storage, logger }), { connection }),
   new Worker(QUEUES.pdf, createFileProcessor({ storage, logger }), { connection }),
+  new Worker(QUEUES.drive, createDriveProcessor({ logger }), { connection }),
   new Worker(
     QUEUES.billing,
     createBillingProcessor({ mailer, logger, webOrigin: env.WEB_ORIGIN }),

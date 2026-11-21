@@ -1,6 +1,7 @@
 import {
   QUEUES,
   type BillingJobPayload,
+  type DriveJobPayload,
   type FileJobPayload,
   type ImportJobPayload,
 } from '@tnp/shared';
@@ -13,6 +14,10 @@ export type JobQueue<P> = {
 export type ImportQueue = JobQueue<ImportJobPayload>;
 export type BillingQueue = JobQueue<BillingJobPayload>;
 export type FileQueue = JobQueue<FileJobPayload>;
+export type DriveQueue = {
+  /** Runs `delayMs` from now; a second add with the same `jobId` is ignored. */
+  add: (name: string, payload: DriveJobPayload, jobId: string, delayMs: number) => Promise<void>;
+};
 
 const RETRY = { attempts: 5, backoff: { type: 'exponential', delay: 5_000 } } as const;
 
@@ -30,10 +35,11 @@ export function createQueues(redisUrl: string) {
   };
   const open = <P>(name: string) => {
     const queue = new Queue(name, { connection });
-    const jobs: JobQueue<P> = {
-      async add(jobName, payload, jobId) {
+    const jobs = {
+      async add(jobName: string, payload: P, jobId: string, delayMs = 0) {
         await queue.add(jobName, payload, {
           jobId,
+          delay: Math.max(0, delayMs),
           ...RETRY,
           removeOnComplete: { age: 86_400 },
           removeOnFail: { age: 7 * 86_400 },
@@ -45,10 +51,12 @@ export function createQueues(redisUrl: string) {
   const imports = open<ImportJobPayload>(QUEUES.import);
   const billing = open<BillingJobPayload>(QUEUES.billing);
   const files = open<FileJobPayload>(QUEUES.pdf);
+  const drives = open<DriveJobPayload>(QUEUES.drive);
   return {
     importQueue: imports.jobs,
     billingQueue: billing.jobs,
     fileQueue: files.jobs,
-    close: () => Promise.all([imports.close(), billing.close(), files.close()]),
+    driveQueue: drives.jobs,
+    close: () => Promise.all([imports.close(), billing.close(), files.close(), drives.close()]),
   };
 }

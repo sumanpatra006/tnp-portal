@@ -1,0 +1,166 @@
+import type { Prisma, TenantPrisma } from '@tnp/db';
+import type { DriveQuery, DriveStatus, JobProfileInput, RoundInput } from '@tnp/shared';
+
+type AuditRow = Prisma.AuditLogUncheckedCreateInput;
+/** The tenant client, or its client inside an interactive transaction. */
+type Tx = Omit<TenantPrisma, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>;
+
+export const driveInclude = {
+  company: { select: { id: true, name: true } },
+  jobProfiles: { orderBy: { createdAt: 'asc' } },
+  rounds: { orderBy: { sequence: 'asc' } },
+  events: { orderBy: { createdAt: 'asc' } },
+} satisfies Prisma.DriveInclude;
+export type DriveRow = Prisma.DriveGetPayload<{ include: typeof driveInclude }>;
+
+export type DriveFields = {
+  companyId?: string;
+  title?: string;
+  description?: string | null;
+  type?: Prisma.DriveCreateInput['type'];
+  mode?: Prisma.DriveCreateInput['mode'];
+  location?: string | null;
+  eligibility?: Prisma.InputJsonValue;
+  registrationOpensAt?: Date | null;
+  registrationClosesAt?: Date | null;
+  externalTestLink?: string | null;
+};
+
+// institutionId is stamped by the tenant client on every create.
+const owned = <T>(data: T) => data as T & { institutionId: string };
+
+/** Replaces a drive's job profiles and rounds; the last round is the final one. */
+async function replaceChildren(
+  tx: Tx,
+  driveId: string,
+  jobProfiles: JobProfileInput[] | undefined,
+  rounds: RoundInput[] | undefined,
+) {
+  if (jobProfiles) {
+    await tx.jobProfile.deleteMany({ where: { driveId } });
+    await tx.jobProfile.createMany({
+      data: jobProfiles.map((p) =>
+        owned({
+          driveId,
+          title: p.title,
+          ctcPaise: p.ctcPaise ?? null,
+          stipendPaise: p.stipendPaise ?? null,
+          openings: p.openings ?? null,
+        }),
+      ),
+    });
+  }
+  if (rounds) {
+    await tx.round.deleteMany({ where: { driveId } });
+    await tx.round.createMany({
+      data: rounds.map((r, i) =>
+        owned({
+          driveId,
+          sequence: i + 1,
+          name: r.name,
+          type: r.type,
+          scheduledAt: r.scheduledAt ? new Date(r.scheduledAt) : null,
+          venue: r.venue ?? null,
+          isFinal: i === rounds.length - 1,
+        }),
+      ),
+    });
+  }
+}
+
+/** All drive access; the tenant client scopes it and hides removed drives. */
+export function createDrivesRepository(db: TenantPrisma) {
+  const find = (id: string, tx: Tx = db) =>
+    tx.drive.findFirst({ where: { id }, include: driveInclude });
+
+  return {
+    find: (id: string) => find(id),
+
+    list: ({ status, companyId, cursor, limit }: DriveQuery) =>
+      db.drive.findMany({
+        where: { status, companyId },
+        include: {
+          company: { select: { id: true, name: true } },
+          jobProfiles: { select: { ctcPaise: true } },
+        },
+        take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+
+    create: (
+      data: DriveFields & { companyId: string; title: string; createdById: string },
+      children: { jobProfiles: JobProfileInput[]; rounds: RoundInput[] },
+      audit: (id: string) => AuditRow,
+    ) =>
+      db.$transaction(async (tx) => {
+        const row = await tx.drive.create({
+          data: data as Prisma.DriveUncheckedCreateInput,
+        });
+        await replaceChildren(tx, row.id, children.jobProfiles, children.rounds);
+        await tx.auditLog.create({ data: audit(row.id) });
+        return (await find(row.id, tx)) as DriveRow;
+      }),
+
+    /**
+     * Applies the change only while the drive is still in `status`; null when it is not (or it
+     * does not exist), so a change never lands on a drive that moved on meanwhile.
+     */
+    update: (
+      id: string,
+      status: DriveStatus,
+      data: DriveFields,
+      children: { jobProfiles?: JobProfileInput[]; rounds?: RoundInput[] },
+      audit: (before: DriveRow) => AuditRow,
+    ) =>
+      db.$transaction(async (tx) => {
+        const before = await find(id, tx);
+        const { count } = await tx.drive.updateMany({ where: { id, status }, data });
+        if (!before || count === 0) return null;
+        await replaceChildren(tx, id, children.jobProfiles, children.rounds);
+        await tx.auditLog.create({ data: audit(before) });
+        return await find(id, tx);
+      }),
+
+    /** Soft-deletes a draft; false when it is not a draft here. */
+    removeDraft: (id: string, audit: (before: unknown) => AuditRow) =>
+      db.$transaction(async (tx) => {
+        const before = await tx.drive.findFirst({ where: { id } });
+        const { count } = await tx.drive.updateMany({
+          where: { id, status: 'DRAFT' },
+          data: { deletedAt: new Date() },
+        });
+        if (!before || count === 0) return false;
+        await tx.auditLog.create({ data: audit(before) });
+        return true;
+      }),
+
+    /**
+     * Moves the drive from `from` to `to` with its history row (and an audit row for people);
+     * null when the drive is no longer in `from`.
+     */
+    transition: (
+      id: string,
+      from: DriveStatus,
+      to: DriveStatus,
+      event: string,
+      actorId: string | null,
+      audit?: (before: unknown) => AuditRow,
+    ) =>
+      db.$transaction(async (tx) => {
+        const before = await tx.drive.findFirst({ where: { id } });
+        const { count } = await tx.drive.updateMany({
+          where: { id, status: from },
+          data: { status: to },
+        });
+        if (!before || count === 0) return null;
+        await tx.driveEvent.create({
+          data: owned({ driveId: id, event, fromStatus: from, toStatus: to, actorId }),
+        });
+        if (audit) await tx.auditLog.create({ data: audit(before) });
+        return await find(id, tx);
+      }),
+  };
+}
+
+export type DrivesRepository = ReturnType<typeof createDrivesRepository>;

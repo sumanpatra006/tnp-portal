@@ -1,4 +1,4 @@
 {
   "extends": "@tnp/config/tsconfig/node.json",
-  "include": ["src", "prisma"]
+  "include": ["src", "prisma", "vitest.config.ts"]
 }

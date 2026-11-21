@@ -63,6 +63,10 @@ model Institution {
   verificationEvents VerificationEvent[]
   companies          Company[]
   companyContacts    CompanyContact[]
+  drives             Drive[]
+  jobProfiles        JobProfile[]
+  rounds             Round[]
+  driveEvents        DriveEvent[]
 
   @@map("institutions")
 }
@@ -699,6 +703,7 @@ model Company {
 
   contacts   CompanyContact[]
   recruiters User[]
+  drives     Drive[]
 
   @@unique([institutionId, name])
   @@map("companies")
@@ -722,4 +727,130 @@ model CompanyContact {
   @@index([companyId])
   @@index([institutionId])
   @@map("company_contacts")
+}
+
+enum DriveType {
+  FULL_TIME
+  INTERNSHIP
+  INTERNSHIP_WITH_PPO
+}
+
+enum DriveMode {
+  ON_CAMPUS
+  OFF_CAMPUS
+  VIRTUAL
+}
+
+enum DriveStatus {
+  DRAFT
+  PUBLISHED
+  REGISTRATION_OPEN
+  REGISTRATION_CLOSED
+  IN_PROGRESS
+  RESULTS_DECLARED
+  CLOSED
+  CANCELLED
+}
+
+enum RoundType {
+  APTITUDE
+  CODING
+  GROUP_DISCUSSION
+  TECHNICAL
+  HR
+  OTHER
+}
+
+/// A recruitment drive. Status changes only through the lifecycle transitions (DriveEvent).
+model Drive {
+  id                   String      @id @default(cuid())
+  institutionId        String
+  institution          Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  companyId            String
+  company              Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  title                String
+  /// The job description; required to publish.
+  description          String?
+  type                 DriveType
+  mode                 DriveMode
+  location             String?
+  status               DriveStatus @default(DRAFT)
+  /// Validated by eligibilityRuleSchema in @tnp/shared.
+  eligibility          Json        @default("{}")
+  /// Both required to publish.
+  registrationOpensAt  DateTime?
+  registrationClosesAt DateTime?
+  externalTestLink     String?
+  createdById          String
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  deletedAt            DateTime?
+
+  jobProfiles JobProfile[]
+  rounds      Round[]
+  events      DriveEvent[]
+
+  @@index([institutionId, status, createdAt])
+  @@index([companyId])
+  @@map("drives")
+}
+
+model JobProfile {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  driveId       String
+  drive         Drive       @relation(fields: [driveId], references: [id], onDelete: Restrict)
+  title         String
+  /// Annual CTC for full-time roles, in paise.
+  ctcPaise      BigInt?
+  /// Monthly stipend for internships, in paise.
+  stipendPaise  BigInt?
+  openings      Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([driveId])
+  @@index([institutionId])
+  @@map("job_profiles")
+}
+
+model Round {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  driveId       String
+  drive         Drive       @relation(fields: [driveId], references: [id], onDelete: Restrict)
+  sequence      Int
+  name          String
+  type          RoundType
+  scheduledAt   DateTime?
+  venue         String?
+  /// The last round; qualifying it selects the student.
+  isFinal       Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([driveId, sequence])
+  @@index([institutionId])
+  @@map("rounds")
+}
+
+/// One lifecycle transition of a drive; append-only history.
+model DriveEvent {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  driveId       String
+  drive         Drive       @relation(fields: [driveId], references: [id], onDelete: Restrict)
+  event         String
+  fromStatus    DriveStatus
+  toStatus      DriveStatus
+  /// Null when the schedule made the change.
+  actorId       String?
+  createdAt     DateTime    @default(now())
+
+  @@index([driveId, createdAt])
+  @@index([institutionId])
+  @@map("drive_events")
 }

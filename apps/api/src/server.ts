@@ -40,6 +40,7 @@ const app = createApp({
     importQueue: queues.importQueue,
     billingQueue: queues.billingQueue,
     fileQueue: queues.fileQueue,
+    driveQueue: queues.driveQueue,
     razorpay: createRazorpay(env),
     logger,
     jwt: {

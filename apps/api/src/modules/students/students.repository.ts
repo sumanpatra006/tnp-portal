@@ -39,6 +39,27 @@ const owned = <T>(data: T) => data as T & { institutionId: string };
  */
 export function createStudentsRepository(db: TenantPrisma) {
   return {
+    /** Every verified student, with the fields drive eligibility reads. */
+    verifiedForEligibility: () =>
+      db.studentProfile.findMany({
+        where: { verificationStatus: 'VERIFIED' },
+        select: {
+          id: true,
+          departmentId: true,
+          graduationYear: true,
+          gender: true,
+          cgpa: true,
+          activeBacklogs: true,
+          totalBacklogs: true,
+          gapYears: true,
+          placementStatus: true,
+          academics: {
+            where: { level: { in: ['TENTH', 'TWELFTH', 'DIPLOMA'] } },
+            select: { level: true, scoreType: true, score: true },
+          },
+        },
+      }),
+
     findProfileByUser: (userId: string) =>
       db.studentProfile.findFirst({ where: { userId }, include: fullProfile }),
     findProfileById: (id: string) =>

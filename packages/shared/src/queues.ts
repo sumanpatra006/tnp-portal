@@ -6,6 +6,7 @@ export const QUEUES = {
   export: 'export',
   import: 'import',
   billing: 'billing',
+  drive: 'drive',
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

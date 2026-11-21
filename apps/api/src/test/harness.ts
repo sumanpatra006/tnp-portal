@@ -4,6 +4,7 @@ import { createTestTenant, dropTenants } from '@tnp/db/testing';
 import {
   requiresTwoFactor,
   type BillingJobPayload,
+  type DriveJobPayload,
   type FileJobPayload,
   type ImportJobPayload,
 } from '@tnp/shared';
@@ -46,6 +47,8 @@ export function createTestApp() {
   const queued: { name: string; payload: ImportJobPayload; jobId: string }[] = [];
   const billingJobs: { name: string; payload: BillingJobPayload; jobId: string }[] = [];
   const fileJobs: { name: string; payload: FileJobPayload; jobId: string }[] = [];
+  const driveJobs: { name: string; payload: DriveJobPayload; jobId: string; delayMs: number }[] =
+    [];
   /** Razorpay subscriptions created by checkout, instead of calling Razorpay. */
   const razorpaySubscriptions: { planId: string; notes: Record<string, string> }[] = [];
 
@@ -93,6 +96,13 @@ export function createTestApp() {
           return Promise.resolve();
         },
       },
+      driveQueue: {
+        add: (name, payload, jobId, delayMs) => {
+          if (!driveJobs.some((j) => j.jobId === jobId))
+            driveJobs.push({ name, payload, jobId, delayMs });
+          return Promise.resolve();
+        },
+      },
       razorpay: {
         webhookSecret: RAZORPAY_WEBHOOK_SECRET,
         createSubscription: (planId, notes) => {
@@ -123,7 +133,17 @@ export function createTestApp() {
     return undefined;
   };
 
-  return { app, mails, mailTo, files, queued, billingJobs, fileJobs, razorpaySubscriptions };
+  return {
+    app,
+    mails,
+    mailTo,
+    files,
+    queued,
+    billingJobs,
+    fileJobs,
+    driveJobs,
+    razorpaySubscriptions,
+  };
 }
 
 /** The token from the link in a mail body. */

@@ -404,6 +404,120 @@ async function seedCompanies(institutionId: string) {
   console.log(`seeded ${SAMPLE_COMPANIES.length} sample companies`);
 }
 
+const LPA_PAISE = 10_000_000;
+
+/** Sample drives at each stage a student or T&P sees first: open, coming up, and a draft. */
+async function seedDrives(institutionId: string) {
+  const officer = await prisma.user.findFirstOrThrow({
+    where: { institutionId, role: Role.TNP_OFFICER },
+  });
+  const company = (name: string) =>
+    prisma.company.findUniqueOrThrow({ where: { institutionId_name: { institutionId, name } } });
+  const now = Date.now();
+  const days = (n: number) => new Date(now + n * 86_400_000);
+  const drives = [
+    {
+      company: 'Sample Analytics Pvt Ltd',
+      title: 'Graduate Engineer Trainee',
+      type: 'FULL_TIME' as const,
+      mode: 'ON_CAMPUS' as const,
+      status: 'REGISTRATION_OPEN' as const,
+      location: 'Pune',
+      eligibility: {
+        minCgpa: 7,
+        minTenthPct: 60,
+        minTwelfthPct: 60,
+        minDiplomaPct: 60,
+        maxActiveBacklogs: 0,
+        graduationYears: [2027],
+      },
+      opens: days(-2),
+      closes: days(5),
+      roles: [{ title: 'Software Engineer', ctcPaise: 12 * LPA_PAISE, openings: 15 }],
+      rounds: [
+        { name: 'Online coding test', type: 'CODING' as const },
+        { name: 'Technical interview', type: 'TECHNICAL' as const },
+        { name: 'HR interview', type: 'HR' as const },
+      ],
+    },
+    {
+      company: 'Sample Motors Ltd',
+      title: 'Summer Internship',
+      type: 'INTERNSHIP' as const,
+      mode: 'VIRTUAL' as const,
+      status: 'PUBLISHED' as const,
+      location: null,
+      eligibility: { minCgpa: 6.5, maxActiveBacklogs: 1 },
+      opens: days(3),
+      closes: days(10),
+      roles: [{ title: 'Design intern', stipendPaise: 2_500_000, openings: 5 }],
+      rounds: [{ name: 'Interview', type: 'TECHNICAL' as const }],
+    },
+    {
+      company: 'Sample Infra Services',
+      title: 'Site Engineer',
+      type: 'FULL_TIME' as const,
+      mode: 'ON_CAMPUS' as const,
+      status: 'DRAFT' as const,
+      location: 'Hyderabad',
+      eligibility: {},
+      opens: null,
+      closes: null,
+      roles: [{ title: 'Graduate Site Engineer', ctcPaise: 6 * LPA_PAISE }],
+      rounds: [],
+    },
+  ];
+  // Each status reached through its real transitions, so the history reads correctly.
+  const path: Record<string, [string, string, string][]> = {
+    DRAFT: [],
+    PUBLISHED: [['PUBLISH', 'DRAFT', 'PUBLISHED']],
+    REGISTRATION_OPEN: [
+      ['PUBLISH', 'DRAFT', 'PUBLISHED'],
+      ['OPEN', 'PUBLISHED', 'REGISTRATION_OPEN'],
+    ],
+  };
+  for (const d of drives) {
+    const { id: companyId } = await company(d.company);
+    if (await prisma.drive.findFirst({ where: { institutionId, companyId, title: d.title } }))
+      continue;
+    await prisma.drive.create({
+      data: {
+        institutionId,
+        companyId,
+        title: d.title,
+        description: `Sample drive for local development. ${d.company} is hiring for ${d.title}.`,
+        type: d.type,
+        mode: d.mode,
+        status: d.status,
+        location: d.location,
+        eligibility: d.eligibility,
+        registrationOpensAt: d.opens,
+        registrationClosesAt: d.closes,
+        createdById: officer.id,
+        jobProfiles: { create: d.roles.map((r) => ({ institutionId, ...r })) },
+        rounds: {
+          create: d.rounds.map((r, i) => ({
+            institutionId,
+            sequence: i + 1,
+            ...r,
+            isFinal: i === d.rounds.length - 1,
+          })),
+        },
+        events: {
+          create: (path[d.status] ?? []).map(([event, fromStatus, toStatus]) => ({
+            institutionId,
+            event,
+            fromStatus: fromStatus as 'DRAFT',
+            toStatus: toStatus as 'PUBLISHED',
+            actorId: officer.id,
+          })),
+        },
+      },
+    });
+  }
+  console.log(`seeded ${drives.length} sample drives`);
+}
+
 async function main() {
   for (const { slug, name } of INSTITUTIONS) {
     const institution = await prisma.institution.upsert({
@@ -494,6 +608,7 @@ async function main() {
     if (slug === 'demo-college') {
       await seedStudents(institution.id, slug);
       await seedStudentFiles(institution.id, slug);
+      await seedDrives(institution.id);
     }
   }
 
