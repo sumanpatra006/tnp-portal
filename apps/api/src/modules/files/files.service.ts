@@ -8,6 +8,7 @@ import {
   UPLOAD_RULES,
   UPLOAD_URL_SECONDS,
   type Role,
+  type UploadPurpose,
   type UploadUrlRequest,
 } from '@tnp/shared';
 import type { FileQueue } from '../../config/queue.js';
@@ -64,6 +65,32 @@ export function createFilesService(deps: { storage: Storage; queue: FileQueue })
         );
       }
       return toUploadDto(upload);
+    },
+
+    /**
+     * `ownerId`'s upload for `purpose`, once it has passed the checks; other modules use it
+     * to attach files. Anything else is FILE_INVALID.
+     */
+    async ownReadyUpload(
+      db: TenantPrisma,
+      ownerId: string,
+      storageKey: string,
+      purpose: UploadPurpose,
+    ) {
+      const upload = await createFilesRepository(db).findByKey(storageKey);
+      if (!upload || upload.createdById !== ownerId || upload.purpose !== purpose) {
+        throw new AppError('FILE_INVALID', 400, 'Upload the file again.');
+      }
+      if (upload.status !== 'READY') {
+        throw new AppError(
+          'FILE_INVALID',
+          400,
+          upload.status === 'PENDING'
+            ? 'The file is still being checked. Try again shortly.'
+            : (upload.failureReason ?? 'The file did not pass the checks.'),
+        );
+      }
+      return upload;
     },
 
     /** A 10-minute link for the uploader, or for staff whose role may read this purpose. */

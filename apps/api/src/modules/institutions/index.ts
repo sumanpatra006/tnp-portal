@@ -36,9 +36,10 @@ export function createInstitutionsModule(deps: {
     passwords: passwordService,
   });
   const controller = createInstitutionsController(service);
-  const settings = createSettingsController(createSettingsService({ audit: deps.audit }));
+  const settingsService = createSettingsService({ audit: deps.audit });
   return {
     publicRouter: publicInstitutionsRoutes(controller, limiter),
-    ...settingsRoutes(settings, deps.authenticate),
+    ...settingsRoutes(createSettingsController(settingsService), deps.authenticate),
+    settings: settingsService,
   };
 }

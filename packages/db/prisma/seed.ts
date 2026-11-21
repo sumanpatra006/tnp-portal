@@ -293,6 +293,39 @@ async function main() {
         name: 'Computer Science and Engineering',
       },
     });
+    // The sample student signs in with an empty profile, as a newly registered student would.
+    const sampleStudent = await prisma.user.findUniqueOrThrow({
+      where: {
+        institutionId_email: { institutionId: institution.id, email: `student@${slug}.test` },
+      },
+    });
+    const sampleRegNo = `${slug.split('-')[0]?.toUpperCase()}-CSE-2027-000`;
+    await prisma.studentAllowlist.upsert({
+      where: { institutionId_regNo: { institutionId: institution.id, regNo: sampleRegNo } },
+      update: {},
+      create: {
+        institutionId: institution.id,
+        regNo: sampleRegNo,
+        email: sampleStudent.email,
+        name: sampleStudent.name,
+        departmentId: department.id,
+        graduationYear: 2027,
+        claimedAt: new Date(),
+      },
+    });
+    await prisma.studentProfile.upsert({
+      where: { userId: sampleStudent.id },
+      update: {},
+      create: {
+        institutionId: institution.id,
+        userId: sampleStudent.id,
+        regNo: sampleRegNo,
+        departmentId: department.id,
+        graduationYear: 2027,
+        consentAt: new Date(),
+      },
+    });
+
     for (const n of [1, 2, 3]) {
       const regNo = `${slug.split('-')[0]?.toUpperCase()}-CSE-2027-00${n}`;
       await prisma.studentAllowlist.upsert({

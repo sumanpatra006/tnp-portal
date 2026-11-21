@@ -107,23 +107,36 @@ export function createAuthRepository(db: PrismaClient) {
         where: { regNo, email: { equals: email, mode: 'insensitive' }, claimedAt: null },
       }),
 
-    /** Claims the allow-list row and creates the student, or returns null if it was claimed first. */
+    /**
+     * Claims the allow-list row and creates the student with their profile, or returns null if
+     * the row was claimed first. One transaction, so a student never exists without a profile.
+     */
     registerStudent: (
       institutionId: string,
-      entryId: string,
+      entry: { id: string; regNo: string; departmentId: string; graduationYear: number },
       user: { email: string; name: string; passwordHash: string },
       now: Date,
     ) =>
       forTenant(institutionId).$transaction(async (tx) => {
         const { count } = await tx.studentAllowlist.updateMany({
-          where: { id: entryId, claimedAt: null },
+          where: { id: entry.id, claimedAt: null },
           data: { claimedAt: now },
         });
         if (count === 0) return null;
-        return tx.user.create({
+        const created = await tx.user.create({
           data: { ...user, role: 'STUDENT', status: 'ACTIVE', consentAt: now },
           include: withInstitution,
         });
+        await tx.studentProfile.create({
+          data: {
+            userId: created.id,
+            regNo: entry.regNo,
+            departmentId: entry.departmentId,
+            graduationYear: entry.graduationYear,
+            consentAt: now,
+          } as Prisma.StudentProfileUncheckedCreateInput,
+        });
+        return created;
       }),
 
     /** Turns 2FA on with fresh recovery codes (replacing any old ones) and audits it. */

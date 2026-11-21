@@ -126,7 +126,7 @@ export function createAccountService({
       const passwordHash = await passwords.hash(input.password);
       const user = await repo.registerStudent(
         institutionId,
-        entry.id,
+        entry,
         { email: input.email, name: entry.name, passwordHash },
         new Date(),
       );

@@ -70,6 +70,19 @@ describe('student registration', () => {
       where: { id: entry.id },
     });
     expect(claimed.claimedAt).not.toBeNull();
+    // The profile starts from the allow-list row, so the student can begin filling it in.
+    const profile = await unscopedPrisma.studentProfile.findUniqueOrThrow({
+      where: { userId: user.id },
+    });
+    expect(profile).toMatchObject({
+      institutionId: collegeA.id,
+      regNo: entry.regNo,
+      departmentId: entry.departmentId,
+      graduationYear: 2027,
+      verificationStatus: 'DRAFT',
+    });
+    const page = await browser.send('get', '/api/v1/me/profile');
+    expect(page.status).toBe(200);
 
     const mail = await mailTo(email);
     expect(mail?.text).toContain(`${WEB_ORIGIN}/verify-email?token=`);

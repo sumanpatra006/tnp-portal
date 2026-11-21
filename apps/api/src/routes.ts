@@ -14,6 +14,7 @@ import { createBillingModule } from './modules/billing/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createPlatformModule } from './modules/platform/index.js';
+import { createStudentsModule } from './modules/students/index.js';
 import { createUsersModule } from './modules/users/index.js';
 import type { TokenConfig } from './modules/auth/token.service.js';
 
@@ -46,9 +47,18 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/users', createUsersModule({ ...auth, audit }).router);
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);
   router.use('/imports', createImportsModule({ ...deps, ...auth, audit }).router);
-  router.use('/files', createFilesModule({ ...deps, ...auth }).router);
+  const files = createFilesModule({ ...deps, ...auth });
+  router.use('/files', files.router);
   router.use('/public/leads', createLeadsModule(deps).router);
   const institutions = createInstitutionsModule({ ...deps, ...auth, audit });
+  router.use(
+    '/me/profile',
+    createStudentsModule({
+      ...auth,
+      files: files.service,
+      settings: institutions.settings,
+    }).router,
+  );
   router.use('/public/institutions', institutions.publicRouter);
   router.use('/institution', institutions.institution);
   router.use('/departments', institutions.departments);
