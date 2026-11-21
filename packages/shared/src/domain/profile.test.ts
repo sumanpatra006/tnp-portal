@@ -81,12 +81,11 @@ describe('academicRecordInputSchema', () => {
   it('accepts a 10th result and a semester result', () => {
     expect(academicRecordInputSchema.parse(tenth).semester).toBe(0);
     expect(academicRecordInputSchema.safeParse(sem).success).toBe(true);
-    expect(
-      academicRecordInputSchema.safeParse({ ...tenth, scoreType: 'CGPA', score: 9.2 }).success,
-    ).toBe(true);
   });
 
   it.each([
+    ['a 10th result as CGPA', { ...tenth, scoreType: 'CGPA', score: 9.2 }],
+    ['a diploma result as CGPA', { ...tenth, level: 'DIPLOMA', scoreType: 'CGPA', score: 8 }],
     ['a semester without its number', { ...sem, semester: 0 }],
     ['a 10th result with a semester', { ...tenth, semester: 2 }],
     ['a semester as a percentage', { ...sem, scoreType: 'PERCENTAGE' }],

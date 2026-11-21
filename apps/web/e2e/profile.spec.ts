@@ -48,15 +48,11 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole('option', { name: option, exact: true }).click();
 }
 
-async function addResult(
-  page: Page,
-  result: { level: string; marksAs?: string; score: string; year: string },
-) {
+async function addResult(page: Page, result: { level: string; score: string; year: string }) {
   await page.getByRole('button', { name: 'Add a result' }).click();
   const form = page.getByRole('form', { name: 'Add a result' });
   await choose(page, 'Result', result.level);
-  if (result.marksAs) await choose(page, 'Marks as', result.marksAs);
-  await form.getByLabel(/^(SGPA|Percentage|CGPA)$/).fill(result.score);
+  await form.getByLabel(/^(SGPA|Percentage)$/).fill(result.score);
   await form.getByLabel('Passing year').fill(result.year);
   await form.getByRole('button', { name: 'Save result' }).click();
   await expect(form).toBeHidden();
@@ -117,8 +113,8 @@ test('a student completes and submits their profile on a phone', async ({ page, 
   await expect(page.getByText('Change photo')).toBeVisible({ timeout: 30_000 });
 
   await addResult(page, { level: 'Semester', score: '8.42', year: '2024' });
-  await addResult(page, { level: '10th', marksAs: 'Percentage', score: '91.4', year: '2021' });
-  await addResult(page, { level: '12th', marksAs: 'Percentage', score: '88', year: '2023' });
+  await addResult(page, { level: '10th', score: '91.4', year: '2021' });
+  await addResult(page, { level: '12th', score: '88', year: '2023' });
   await expect(page.getByRole('row', { name: /Semester 1/ })).toBeVisible();
 
   await uploadDocument(page, '10th marksheet', pdf('10th'), 'tenth.pdf');

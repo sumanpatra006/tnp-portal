@@ -105,29 +105,10 @@ export function AcademicForm({ record, onDone }: { record?: Academic; onDone: ()
               </SelectContent>
             </Select>
           </Field>
-        ) : (
-          <Field label="Marks as" error={errors.scoreType?.message}>
-            <Select
-              value={form.watch('scoreType')}
-              onValueChange={(v) =>
-                form.setValue('scoreType', v as AcademicRecordInput['scoreType'])
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PERCENTAGE">Percentage</SelectItem>
-                <SelectItem value="CGPA">CGPA</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
+        ) : null}
         <Field
-          label={
-            semesterLevel ? 'SGPA' : form.watch('scoreType') === 'CGPA' ? 'CGPA' : 'Percentage'
-          }
-          error={errors.score?.message}
+          label={semesterLevel ? 'SGPA' : 'Percentage'}
+          error={errors.score?.message ?? errors.scoreType?.message}
         >
           <Input inputMode="decimal" {...form.register('score', { valueAsNumber: true })} />
         </Field>

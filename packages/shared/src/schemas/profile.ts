@@ -118,11 +118,12 @@ export const academicRecordInputSchema = z
         message: semesterLevel ? 'Choose the semester.' : 'Only semester results have a semester.',
       });
     }
-    if (semesterLevel ? v.scoreType !== 'SGPA' : v.scoreType === 'SGPA') {
+    // School and diploma results are percentages: drive eligibility compares them as such.
+    if (v.scoreType !== (semesterLevel ? 'SGPA' : 'PERCENTAGE')) {
       ctx.addIssue({
         code: 'custom',
         path: ['scoreType'],
-        message: semesterLevel ? 'Semester results are SGPA.' : 'Use a percentage or CGPA.',
+        message: semesterLevel ? 'Semester results are SGPA.' : 'Enter the result as a percentage.',
       });
     }
     if (v.scoreType !== 'PERCENTAGE' && v.score > 10) {
