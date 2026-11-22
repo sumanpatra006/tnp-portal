@@ -5,8 +5,14 @@ import type { PlacementPolicy, PlacementTier } from '../schemas/settings.js';
 
 type Gender = (typeof GENDERS)[number];
 
-const hundredths = (max: number) => z.number().min(0).max(max).multipleOf(0.01);
-const count = (max: number) => z.int().min(0).max(max);
+const hundredths = (max: number) =>
+  z
+    .number('Enter a number.')
+    .min(0, 'Use 0 or more.')
+    .max(max, `Use at most ${max}.`)
+    .multipleOf(0.01, 'Use at most 2 decimal places.');
+const count = (max: number) =>
+  z.int('Enter a whole number.').min(0, 'Use 0 or more.').max(max, `Use at most ${max}.`);
 
 /** One drive's eligibility rules. A missing rule means no limit. */
 export const eligibilityRuleSchema = z

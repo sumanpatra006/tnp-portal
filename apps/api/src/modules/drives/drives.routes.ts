@@ -1,4 +1,6 @@
 import {
+  calendarItemSchema,
+  calendarQuery,
   createDriveSchema,
   driveListItemSchema,
   driveParams,
@@ -47,6 +49,16 @@ const paths: Parameters<typeof registry.registerPath>[0][] = [
           z.object({ data: z.array(driveListItemSchema), nextCursor: z.string().nullable() }),
         ),
       },
+      ...errors(400, 401, 403),
+    },
+  },
+  {
+    method: 'get',
+    path: '/drives/calendar',
+    summary: 'Registration dates and rounds in a range of up to 62 days',
+    request: { query: calendarQuery },
+    responses: {
+      200: { description: 'Items', ...json(z.object({ data: z.array(calendarItemSchema) })) },
       ...errors(400, 401, 403),
     },
   },
@@ -108,6 +120,7 @@ export function drivesRoutes(c: DrivesController, authenticate: RequestHandler) 
   const id = validate({ params: driveParams });
   router.use(authenticate, tenantContext);
   router.get('/', read, validate({ query: driveQuery }), c.list);
+  router.get('/calendar', read, validate({ query: calendarQuery }), c.calendar);
   router.post('/', authorize('drive:create'), validate({ body: createDriveSchema }), c.create);
   router.get('/:id', read, id, c.get);
   router.patch(

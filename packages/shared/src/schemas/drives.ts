@@ -31,7 +31,7 @@ const text = (max: number) =>
 const optionalText = (max: number) =>
   z.string().trim().max(max, `Use at most ${max} characters.`).nullable().optional();
 /** Paise; the UI converts from LPA (CTC) or rupees a month (stipend). */
-const paise = z.int().min(0).max(1_000_000_000_000).nullable().optional();
+const paise = z.int().min(0).max(1_000_000_000_000, 'That is too large.').nullable().optional();
 const instant = z.iso.datetime({ offset: true }).nullable().optional();
 
 export const jobProfileInputSchema = z
@@ -41,7 +41,12 @@ export const jobProfileInputSchema = z
     ctcPaise: paise,
     /** Monthly stipend, for internships. */
     stipendPaise: paise,
-    openings: z.int().min(1).max(10_000).nullable().optional(),
+    openings: z
+      .int('Enter a whole number.')
+      .min(1, 'Use 1 or more.')
+      .max(10_000, 'Use at most 10,000.')
+      .nullable()
+      .optional(),
   })
   .strict();
 export type JobProfileInput = z.infer<typeof jobProfileInputSchema>;
@@ -194,6 +199,36 @@ export const eligibleCountSchema = z.object({
   reasons: z.array(z.object({ code: z.enum(ELIGIBILITY_REASON_CODES), count: z.int() })),
 });
 export type EligibleCount = z.infer<typeof eligibleCountSchema>;
+
+const DAY_MS = 86_400_000;
+export const CALENDAR_MAX_DAYS = 62;
+
+export const calendarQuery = z
+  .object({ from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }) })
+  .refine((v) => Date.parse(v.to) > Date.parse(v.from), {
+    path: ['to'],
+    message: 'The end has to be after the start.',
+  })
+  .refine((v) => Date.parse(v.to) - Date.parse(v.from) <= CALENDAR_MAX_DAYS * DAY_MS, {
+    path: ['to'],
+    message: `Ask for at most ${CALENDAR_MAX_DAYS} days.`,
+  });
+export type CalendarQuery = z.infer<typeof calendarQuery>;
+
+export const CALENDAR_KINDS = ['REGISTRATION_OPENS', 'REGISTRATION_CLOSES', 'ROUND'] as const;
+export type CalendarKind = (typeof CALENDAR_KINDS)[number];
+
+export const calendarItemSchema = z.object({
+  driveId: z.string(),
+  title: z.string(),
+  companyName: z.string(),
+  status: z.enum(DRIVE_STATUSES),
+  kind: z.enum(CALENDAR_KINDS),
+  at: z.iso.datetime(),
+  /** The round's name, for ROUND items. */
+  roundName: z.string().nullable(),
+});
+export type CalendarItem = z.infer<typeof calendarItemSchema>;
 
 /** Job payloads on the drive queue: open or close registration at a scheduled time. */
 export const DRIVE_JOB_NAMES = { open: 'drive-open', close: 'drive-close' } as const;

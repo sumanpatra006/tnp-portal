@@ -23,6 +23,8 @@ const MESSAGES: Record<string, string> = {
   FIELD_LOCKED: 'This is verified. Use “Request change” to ask T&P to change it.',
   PROFILE_INCOMPLETE: 'Your profile is not complete yet. Finish the missing items first.',
   INVALID_TRANSITION: 'This changed meanwhile. Reload the page to see the latest state.',
+  DRIVE_INCOMPLETE: 'The drive is not ready to publish yet. Finish the items listed.',
+  DRIVE_NOT_EDITABLE: 'Once a drive is published, only its registration dates can change.',
   FILE_INVALID: 'That file cannot be used. Upload it again as a PDF, JPG or PNG.',
   NOT_FOUND: 'This no longer exists. Reload the page.',
 };

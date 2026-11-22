@@ -76,6 +76,40 @@ export function createDrivesRepository(db: TenantPrisma) {
   return {
     find: (id: string) => find(id),
 
+    /** Registration dates and rounds in [from, to), for drives that are not cancelled. */
+    async calendar(from: Date, to: Date) {
+      const range = { gte: from, lt: to };
+      const live = { status: { not: 'CANCELLED' as const } };
+      const [drives, rounds] = await Promise.all([
+        db.drive.findMany({
+          where: {
+            ...live,
+            OR: [{ registrationOpensAt: range }, { registrationClosesAt: range }],
+          },
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            registrationOpensAt: true,
+            registrationClosesAt: true,
+            company: { select: { name: true } },
+          },
+        }),
+        db.round.findMany({
+          // Nested filters are not scoped by the tenant client: deletedAt is checked here.
+          where: { scheduledAt: range, drive: { ...live, deletedAt: null } },
+          select: {
+            name: true,
+            scheduledAt: true,
+            drive: {
+              select: { id: true, title: true, status: true, company: { select: { name: true } } },
+            },
+          },
+        }),
+      ]);
+      return { drives, rounds };
+    },
+
     list: ({ status, companyId, cursor, limit }: DriveQuery) =>
       db.drive.findMany({
         where: { status, companyId },

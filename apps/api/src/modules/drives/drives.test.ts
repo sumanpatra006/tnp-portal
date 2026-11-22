@@ -416,3 +416,54 @@ describe('access', () => {
     });
   });
 });
+
+describe('calendar', () => {
+  it('lists registration dates and rounds in the range, in time order', async () => {
+    const { browser } = await staff(collegeB);
+    const base = Date.parse('2031-03-01T00:00:00Z');
+    const at = (days: number) => new Date(base + days * 24 * HOUR).toISOString();
+    const shown = await createDrive(browser, {
+      ...complete(collegeB),
+      title: 'Calendar drive',
+      registrationOpensAt: at(2),
+      registrationClosesAt: at(9),
+      rounds: [
+        { name: 'Test', type: 'APTITUDE', scheduledAt: at(12) },
+        { name: 'Interview', type: 'HR', scheduledAt: at(40) },
+      ],
+    });
+    const cancelled = await createDrive(browser, {
+      ...complete(collegeB),
+      title: 'Cancelled drive',
+      registrationOpensAt: at(3),
+      registrationClosesAt: at(4),
+    });
+    await browser.send('post', `${D}/${cancelled.id}/cancel`);
+
+    const res = await browser.send('get', `${D}/calendar?from=${at(0)}&to=${at(31)}`);
+    expect(res.status).toBe(200);
+    const items = (
+      res.body as {
+        data: { driveId: string; kind: string; at: string; roundName: string | null }[];
+      }
+    ).data;
+    expect(items.map((i) => [i.driveId, i.kind, i.at, i.roundName])).toEqual([
+      [shown.id, 'REGISTRATION_OPENS', at(2), null],
+      [shown.id, 'REGISTRATION_CLOSES', at(9), null],
+      [shown.id, 'ROUND', at(12), 'Test'],
+    ]);
+
+    // Another college sees none of it.
+    const { browser: a } = await staff(collegeA);
+    const other = await a.send('get', `${D}/calendar?from=${at(0)}&to=${at(31)}`);
+    expect((other.body as { data: unknown[] }).data).toEqual([]);
+  });
+
+  it('refuses a backwards or overlong range', async () => {
+    const { browser } = await staff(collegeA);
+    const from = '2031-01-01T00:00:00Z';
+    for (const to of ['2030-12-01T00:00:00Z', '2031-03-15T00:00:00Z']) {
+      expect((await browser.send('get', `${D}/calendar?from=${from}&to=${to}`)).status).toBe(400);
+    }
+  });
+});

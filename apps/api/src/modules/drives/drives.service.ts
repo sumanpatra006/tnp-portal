@@ -7,6 +7,8 @@ import {
   evaluateEligibility,
   publishProblems,
   SCHEDULE_EDITABLE,
+  type CalendarItem,
+  type CalendarQuery,
   type CreateDriveInput,
   type DriveEventName,
   type DriveListItem,
@@ -143,6 +145,52 @@ export function createDrivesService(deps: {
     },
 
     get: async (db: TenantPrisma, id: string) => toDrive(await load(db, id)),
+
+    /** Registration dates and rounds between two instants, in time order. */
+    async calendar(db: TenantPrisma, { from, to }: CalendarQuery): Promise<CalendarItem[]> {
+      const start = new Date(from);
+      const end = new Date(to);
+      const within = (d: Date | null): d is Date => d !== null && d >= start && d < end;
+      const { drives, rounds } = await repo(db).calendar(start, end);
+      const items: CalendarItem[] = [];
+      for (const d of drives) {
+        const base = {
+          driveId: d.id,
+          title: d.title,
+          companyName: d.company.name,
+          status: d.status,
+        };
+        if (within(d.registrationOpensAt)) {
+          items.push({
+            ...base,
+            kind: 'REGISTRATION_OPENS',
+            at: d.registrationOpensAt.toISOString(),
+            roundName: null,
+          });
+        }
+        if (within(d.registrationClosesAt)) {
+          items.push({
+            ...base,
+            kind: 'REGISTRATION_CLOSES',
+            at: d.registrationClosesAt.toISOString(),
+            roundName: null,
+          });
+        }
+      }
+      for (const r of rounds) {
+        if (!r.scheduledAt) continue;
+        items.push({
+          driveId: r.drive.id,
+          title: r.drive.title,
+          companyName: r.drive.company.name,
+          status: r.drive.status,
+          kind: 'ROUND',
+          at: r.scheduledAt.toISOString(),
+          roundName: r.name,
+        });
+      }
+      return items.sort((a, b) => a.at.localeCompare(b.at));
+    },
 
     async create(db: TenantPrisma, actor: Actor, input: CreateDriveInput) {
       await checkCompany(db, input.companyId);

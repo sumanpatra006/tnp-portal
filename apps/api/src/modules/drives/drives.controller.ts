@@ -1,4 +1,10 @@
-import type { CreateDriveInput, DriveEventName, DriveQuery, UpdateDriveInput } from '@tnp/shared';
+import type {
+  CalendarQuery,
+  CreateDriveInput,
+  DriveEventName,
+  DriveQuery,
+  UpdateDriveInput,
+} from '@tnp/shared';
 import type { Request, RequestHandler } from 'express';
 import { AppError } from '../../utils/AppError.js';
 import type { DrivesService } from './drives.service.js';
@@ -12,6 +18,11 @@ export function createDrivesController(service: DrivesService) {
   return {
     list: (async (req, res) => {
       res.json(await service.list(context(req).db, req.query as unknown as DriveQuery));
+    }) satisfies RequestHandler,
+
+    calendar: (async (req, res) => {
+      const query = req.query as unknown as CalendarQuery;
+      res.json({ data: await service.calendar(context(req).db, query) });
     }) satisfies RequestHandler,
 
     get: (async (req, res) => {
