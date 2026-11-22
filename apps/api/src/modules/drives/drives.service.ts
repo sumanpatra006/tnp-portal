@@ -30,7 +30,13 @@ import type { CompaniesService } from '../companies/index.js';
 import type { SettingsService } from '../institutions/settings.service.js';
 import type { StudentsService } from '../students/students.service.js';
 import { toDrive, toDriveListItem, toStudentDrive } from './drives.dto.js';
-import { createDrivesRepository, type DriveFields, type DriveRow } from './drives.repository.js';
+import type { TenantTx } from '../../utils/db.js';
+import {
+  createDrivesRepository,
+  isOpenForApplications,
+  type DriveFields,
+  type DriveRow,
+} from './drives.repository.js';
 
 type Actor = { id: string; institutionId: string | null };
 
@@ -168,6 +174,53 @@ export function createDrivesService(deps: {
   };
 
   return {
+    /** The role a student applies to, with what the apply checks need; null if there is none. */
+    async applyTarget(db: TenantPrisma, jobProfileId: string) {
+      const row = await repo(db).jobProfileWithDrive(jobProfileId);
+      if (!row) return null;
+      return {
+        jobProfileId: row.id,
+        driveId: row.drive.id,
+        status: row.drive.status,
+        registrationClosesAt: row.drive.registrationClosesAt,
+        rules: eligibilityRuleSchema.parse(row.drive.eligibility),
+        driveCtcPaise: driveCtcPaise(
+          row.drive.jobProfiles.map((p) => ({
+            ctcPaise: p.ctcPaise === null ? null : Number(p.ctcPaise),
+          })),
+        ),
+      };
+    },
+
+    /** Checked inside the caller's transaction, so registration cannot close in between. */
+    isOpenForApplications: (tx: TenantTx, driveId: string) =>
+      isOpenForApplications(tx, driveId, now()),
+
+    /** Role, drive and company for each role id, for application lists. */
+    async jobProfileSummaries(db: TenantPrisma, ids: string[]) {
+      const rows = await repo(db).jobProfileSummaries([...new Set(ids)]);
+      return new Map(
+        rows.map((r) => [
+          r.id,
+          {
+            jobProfile: {
+              id: r.id,
+              title: r.title,
+              ctcPaise: r.ctcPaise === null ? null : Number(r.ctcPaise),
+              stipendPaise: r.stipendPaise === null ? null : Number(r.stipendPaise),
+            },
+            drive: {
+              id: r.drive.id,
+              title: r.drive.title,
+              status: r.drive.status,
+              company: r.drive.company,
+              registrationClosesAt: r.drive.registrationClosesAt?.toISOString() ?? null,
+            },
+          },
+        ]),
+      );
+    },
+
     /** Open drives first, closing soonest; then announced ones, opening soonest. */
     async studentList(
       db: TenantPrisma,

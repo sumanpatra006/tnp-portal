@@ -96,6 +96,7 @@ const forEligibility = (r: EligibilityRow) => ({
   id: r.id,
   placementStatus: r.placementStatus,
   verified: r.verificationStatus === 'VERIFIED',
+  emailVerified: r.user.emailVerifiedAt !== null,
   profile: {
     departmentId: r.departmentId,
     graduationYear: r.graduationYear,

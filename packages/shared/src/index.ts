@@ -1,6 +1,7 @@
 export * from './errors.js';
 export * from './permissions.js';
 export * from './queues.js';
+export * from './schemas/applications.js';
 export * from './schemas/audit.js';
 export * from './schemas/auth.js';
 export * from './schemas/billing.js';
@@ -19,6 +20,7 @@ export * from './schemas/settings.js';
 export * from './schemas/users.js';
 export * from './schemas/verification.js';
 export * from './statuses.js';
+export * from './domain/application.js';
 export * from './domain/drive.js';
 export * from './domain/eligibility.js';
 export * from './domain/entitlements.js';

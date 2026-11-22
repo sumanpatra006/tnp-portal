@@ -69,6 +69,9 @@ model Institution {
   jobProfiles        JobProfile[]
   rounds             Round[]
   driveEvents        DriveEvent[]
+  applications       Application[]
+  applicationEvents  ApplicationEvent[]
+  resumeSnapshots    ResumeSnapshot[]
 
   @@map("institutions")
 }
@@ -313,6 +316,7 @@ model StudentProfile {
   certifications     Certification[]
   changeRequests     ChangeRequest[]
   resumeFiles        ResumeFile[]
+  applications       Application[]
   verificationEvents VerificationEvent[]
 
   @@unique([institutionId, regNo])
@@ -824,9 +828,10 @@ model Drive {
   updatedAt            DateTime    @updatedAt
   deletedAt            DateTime?
 
-  jobProfiles JobProfile[]
-  rounds      Round[]
-  events      DriveEvent[]
+  jobProfiles  JobProfile[]
+  rounds       Round[]
+  events       DriveEvent[]
+  applications Application[]
 
   @@index([institutionId, status, createdAt])
   @@index([companyId])
@@ -847,6 +852,8 @@ model JobProfile {
   openings      Int?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+
+  applications Application[]
 
   @@index([driveId])
   @@index([institutionId])
@@ -916,7 +923,84 @@ model ResumeFile {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
+  snapshots ResumeSnapshot[]
+
   @@unique([studentId, dataHash])
   @@index([institutionId])
   @@map("resume_files")
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SHORTLISTED
+  IN_ROUNDS
+  SELECTED
+  REJECTED
+  WITHDRAWN
+}
+
+/// A student's application to one role of a drive. Status changes go through ApplicationEvent.
+model Application {
+  id            String            @id @default(cuid())
+  institutionId String
+  institution   Institution       @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  /// The role's drive, kept here so a drive's applicants are one indexed query.
+  driveId       String
+  drive         Drive             @relation(fields: [driveId], references: [id], onDelete: Restrict)
+  jobProfileId  String
+  jobProfile    JobProfile        @relation(fields: [jobProfileId], references: [id], onDelete: Restrict)
+  status        ApplicationStatus @default(APPLIED)
+  appliedAt     DateTime          @default(now())
+  withdrawnAt   DateTime?
+  updatedAt     DateTime          @updatedAt
+
+  events   ApplicationEvent[]
+  snapshot ResumeSnapshot?
+
+  @@unique([studentId, jobProfileId])
+  @@index([institutionId, status])
+  @@index([driveId, status])
+  @@index([jobProfileId, status])
+  @@map("applications")
+}
+
+/// One status change of an application; append-only history.
+model ApplicationEvent {
+  id            String             @id @default(cuid())
+  institutionId String
+  institution   Institution        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  applicationId String
+  application   Application        @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  event         String
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  /// Null when the system made the change.
+  actorId       String?
+  note          String?
+  createdAt     DateTime           @default(now())
+
+  @@index([applicationId, createdAt])
+  @@index([institutionId])
+  @@map("application_events")
+}
+
+/// The profile and resume as they were when the student applied; recruiters see this.
+model ResumeSnapshot {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  applicationId String      @unique
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  /// The student profile (API shape) at apply time.
+  profileData   Json
+  /// The resume PDF for exactly that data; a ResumeFile never changes once made.
+  resumeFileId  String
+  resumeFile    ResumeFile  @relation(fields: [resumeFileId], references: [id], onDelete: Restrict)
+  createdAt     DateTime    @default(now())
+
+  @@index([institutionId])
+  @@index([resumeFileId])
+  @@map("resume_snapshots")
 }

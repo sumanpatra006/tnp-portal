@@ -181,7 +181,12 @@ export class Browser {
     }
   }
 
-  async send(method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, body?: object) {
+  async send(
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
+    path: string,
+    body?: object,
+    headers: Record<string, string> = {},
+  ) {
     if (method !== 'get' && !this.cookies.has('csrf_token')) {
       await this.send('get', '/api/v1/auth/csrf');
     }
@@ -190,7 +195,8 @@ export class Browser {
       .set('X-Forwarded-For', this.ip)
       .set('User-Agent', 'Vitest Browser')
       .set('Cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '))
-      .set('X-CSRF-Token', this.cookies.get('csrf_token') ?? '');
+      .set('X-CSRF-Token', this.cookies.get('csrf_token') ?? '')
+      .set(headers);
     const res = await (body ? req.send(body) : req);
     this.keep(res);
     return res;

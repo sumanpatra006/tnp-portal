@@ -40,6 +40,7 @@ const eligibilitySelect = {
   gapYears: true,
   placementStatus: true,
   verificationStatus: true,
+  user: { select: { emailVerifiedAt: true } },
   academics: {
     where: { level: { in: ['TENTH', 'TWELFTH', 'DIPLOMA'] } },
     select: { level: true, scoreType: true, score: true },

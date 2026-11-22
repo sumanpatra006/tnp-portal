@@ -27,19 +27,45 @@ export function createResumeService(deps: {
   settings: Pick<SettingsService, 'institution'>;
   students: Pick<StudentsService, 'get'>;
 }) {
+  /** The resume file for the profile as it is now (created PENDING if new), and the profile. */
+  const prepare = async (db: TenantPrisma, actor: Actor) => {
+    const [profile, institution] = await Promise.all([
+      deps.students.get(db, actor),
+      deps.settings.institution(db),
+    ]);
+    const data = toResumeData({
+      ...profile,
+      institution: { name: institution.name, cgpaScale: institution.cgpaScale },
+    });
+    const file = await createResumeRepository(db).findOrCreate(
+      profile.id,
+      await resumeHash(data),
+      data,
+    );
+    return { profile, data, file };
+  };
+
+  /** Queues the render; one job per try, so asking again while it renders adds nothing. */
+  const queue = (file: { id: string; institutionId: string; updatedAt: Date }) =>
+    deps.resumeQueue.add(
+      RESUME_JOB_NAME,
+      { institutionId: file.institutionId, resumeFileId: file.id },
+      `resume-${file.id}-${file.updatedAt.getTime()}`,
+    );
+
   return {
+    prepare,
+
+    /** Renders the file unless it is ready already. */
+    async render(file: { id: string; institutionId: string; updatedAt: Date; status: string }) {
+      if (file.status === 'PENDING') await queue(file);
+    },
+
     async get(db: TenantPrisma, actor: Actor, query: ResumeQuery): Promise<ResumeDto> {
-      const [profile, institution] = await Promise.all([
-        deps.students.get(db, actor),
-        deps.settings.institution(db),
-      ]);
-      const data = toResumeData({
-        ...profile,
-        institution: { name: institution.name, cgpaScale: institution.cgpaScale },
-      });
+      const { profile, data, file } = await prepare(db, actor);
       const sections = data.sections.map((s) => s.title);
       const repo = createResumeRepository(db);
-      let row = await repo.findOrCreate(profile.id, await resumeHash(data), data);
+      let row = file;
 
       if (row.status === 'READY' && row.storageKey) {
         const url = query.download
@@ -51,12 +77,7 @@ export function createResumeService(deps: {
         if (!query.retry) return { status: 'FAILED', url: null, sections };
         row = await repo.retry(row.id);
       }
-      // One job per try: polling while it renders adds nothing new.
-      await deps.resumeQueue.add(
-        RESUME_JOB_NAME,
-        { institutionId: row.institutionId, resumeFileId: row.id },
-        `resume-${row.id}-${row.updatedAt.getTime()}`,
-      );
+      await queue(row);
       return { status: 'RENDERING', url: null, sections };
     },
   };

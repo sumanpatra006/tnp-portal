@@ -1,0 +1,76 @@
+import type { ApplicationStatus, Prisma } from '@tnp/db';
+import type { MyApplicationsQuery } from '@tnp/shared';
+import type { TenantTx } from '../../utils/db.js';
+
+// institutionId is stamped by the tenant client on every create.
+const owned = <T>(data: T) => data as T & { institutionId: string };
+
+const withEvents = {
+  events: { orderBy: { createdAt: 'asc' } },
+} satisfies Prisma.ApplicationInclude;
+
+/** All application access; pass the transaction client to write inside one. */
+export function createApplicationsRepository(db: TenantTx) {
+  return {
+    /** The application with its first event and the resume snapshot. */
+    create: async (
+      data: { studentId: string; driveId: string; jobProfileId: string },
+      actorId: string,
+      snapshot: { profileData: Prisma.InputJsonValue; resumeFileId: string },
+    ) => {
+      const application = await db.application.create({ data: owned(data) });
+      const event = await db.applicationEvent.create({
+        data: owned({
+          applicationId: application.id,
+          event: 'APPLY',
+          fromStatus: null,
+          toStatus: 'APPLIED' as const,
+          actorId,
+        }),
+      });
+      await db.resumeSnapshot.create({
+        data: owned({ applicationId: application.id, ...snapshot }),
+      });
+      return { ...application, events: [event] };
+    },
+
+    findOwn: (studentId: string, id: string) =>
+      db.application.findFirst({ where: { id, studentId } }),
+
+    /**
+     * Moves the application from `from` to `to` with its history row; false when it is no longer
+     * in `from`.
+     */
+    transition: async (
+      id: string,
+      from: ApplicationStatus,
+      to: ApplicationStatus,
+      event: string,
+      actorId: string | null,
+      extra: Prisma.ApplicationUncheckedUpdateManyInput = {},
+    ) => {
+      const { count } = await db.application.updateMany({
+        where: { id, status: from },
+        data: { ...extra, status: to },
+      });
+      if (count === 0) return false;
+      await db.applicationEvent.create({
+        data: owned({ applicationId: id, event, fromStatus: from, toStatus: to, actorId }),
+      });
+      return true;
+    },
+
+    withEvents: (id: string) => db.application.findFirst({ where: { id }, include: withEvents }),
+
+    listForStudent: (studentId: string, { status, cursor, limit }: MyApplicationsQuery) =>
+      db.application.findMany({
+        where: { studentId, status },
+        include: withEvents,
+        take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        orderBy: [{ appliedAt: 'desc' }, { id: 'desc' }],
+      }),
+  };
+}
+
+export type ApplicationWithEvents = Prisma.ApplicationGetPayload<{ include: typeof withEvents }>;

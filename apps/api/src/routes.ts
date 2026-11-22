@@ -20,6 +20,7 @@ import { createBillingModule } from './modules/billing/index.js';
 import { createCompaniesModule } from './modules/companies/index.js';
 import { createDrivesModule } from './modules/drives/index.js';
 import { createResumeModule } from './modules/resume/index.js';
+import { createApplicationsModule } from './modules/applications/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createPlatformModule } from './modules/platform/index.js';
@@ -95,15 +96,22 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   });
   router.use('/drives', drives.router);
   router.use('/me/drives', drives.studentRouter);
-  router.use(
-    '/me/resume',
-    createResumeModule({
-      ...deps,
-      ...auth,
-      settings: institutions.settings,
-      students: students.service,
-    }).router,
-  );
+  const resume = createResumeModule({
+    ...deps,
+    ...auth,
+    settings: institutions.settings,
+    students: students.service,
+  });
+  router.use('/me/resume', resume.router);
+  const applications = createApplicationsModule({
+    ...deps,
+    ...auth,
+    students: students.service,
+    drives: drives.service,
+    settings: institutions.settings,
+    resume: resume.service,
+  });
+  router.use('/me/applications', applications.router);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   return { api: router, webhooks: billing.webhooks };

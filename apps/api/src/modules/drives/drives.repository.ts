@@ -2,8 +2,7 @@ import type { Prisma, TenantPrisma } from '@tnp/db';
 import type { DriveQuery, DriveStatus, JobProfileInput, RoundInput } from '@tnp/shared';
 
 type AuditRow = Prisma.AuditLogUncheckedCreateInput;
-/** The tenant client, or its client inside an interactive transaction. */
-type Tx = Omit<TenantPrisma, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>;
+import type { TenantTx as Tx } from '../../utils/db.js';
 
 export const driveInclude = {
   company: { select: { id: true, name: true } },
@@ -75,6 +74,44 @@ export function createDrivesRepository(db: TenantPrisma) {
 
   return {
     find: (id: string) => find(id),
+
+    /** A role with its drive's status, dates, rules and every role's CTC. */
+    jobProfileWithDrive: (id: string) =>
+      db.jobProfile.findFirst({
+        where: { id, drive: { deletedAt: null } },
+        include: {
+          drive: {
+            select: {
+              id: true,
+              status: true,
+              registrationClosesAt: true,
+              eligibility: true,
+              jobProfiles: { select: { ctcPaise: true } },
+            },
+          },
+        },
+      }),
+
+    /** Roles with their drive and company, for listing applications. */
+    jobProfileSummaries: (ids: string[]) =>
+      db.jobProfile.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          title: true,
+          ctcPaise: true,
+          stipendPaise: true,
+          drive: {
+            select: {
+              id: true,
+              title: true,
+              status: true,
+              registrationClosesAt: true,
+              company: { select: { id: true, name: true } },
+            },
+          },
+        },
+      }),
 
     /** Drives students can see, with what their pages show; one drive when `id` is given. */
     live: (id?: string) =>
@@ -208,5 +245,11 @@ export function createDrivesRepository(db: TenantPrisma) {
       }),
   };
 }
+
+/** Whether students may apply to (or withdraw from) the drive right now. */
+export const isOpenForApplications = async (client: Tx, driveId: string, now: Date) =>
+  (await client.drive.count({
+    where: { id: driveId, status: 'REGISTRATION_OPEN', registrationClosesAt: { gt: now } },
+  })) === 1;
 
 export type DrivesRepository = ReturnType<typeof createDrivesRepository>;
