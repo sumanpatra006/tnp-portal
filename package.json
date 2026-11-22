@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "db:migrate": "pnpm --filter @tnp/db db:migrate",
     "db:seed": "pnpm --filter @tnp/db db:seed",
+    "db:seed:load": "pnpm --filter @tnp/db db:seed:load",
     "prepare": "husky",
     "test:e2e": "pnpm --filter @tnp/web test:e2e"
   },
