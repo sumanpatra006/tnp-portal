@@ -79,6 +79,7 @@ const EXPERIENCE = {
   type: 'INTERNSHIP',
   title: 'Intern',
   organisation: 'Example Labs',
+  location: 'Pune',
   startDate: '2026-05-01',
   endDate: '2026-07-01',
 };
@@ -155,6 +156,32 @@ describe('profile fields', () => {
       githubUrl: 'https://github.com/sample',
       activeBacklogs: 1,
     });
+  });
+
+  it('stores a phone number on the student, and grouped skills', async () => {
+    const { browser, user } = await student(collegeA);
+    const res = await browser.send('patch', P, {
+      phone: '098765 43210',
+      skillLanguages: ['Java', 'Python'],
+      skillFrameworks: ['Spring Boot'],
+      skillTools: ['Git'],
+      skillLibraries: ['pandas'],
+      skills: ['Public speaking'],
+    });
+    expect(res.status).toBe(200);
+    expect(profileOf(res)).toMatchObject({
+      phone: '+919876543210',
+      skillLanguages: ['Java', 'Python'],
+      skillFrameworks: ['Spring Boot'],
+      skillTools: ['Git'],
+      skillLibraries: ['pandas'],
+      skills: ['Public speaking'],
+    });
+    const row = await unscopedPrisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(row.phone).toBe('+919876543210');
+
+    expect((await browser.send('patch', P, { phone: '12345' })).status).toBe(400);
+    expect(profileOf(await browser.send('patch', P, { phone: null })).phone).toBeNull();
   });
 
   it('refuses more active than total backlogs', async () => {
@@ -260,6 +287,9 @@ describe('ownership', () => {
     const owner = await student(collegeA);
     let res = await owner.browser.send('post', `${P}/experiences`, EXPERIENCE);
     const experienceId = profileOf(res).experiences[0]?.id ?? '';
+    const ACTIVITY = { kind: 'ACHIEVEMENT', title: 'Hackathon winner' };
+    res = await owner.browser.send('post', `${P}/activities`, ACTIVITY);
+    const activityId = profileOf(res).activities[0]?.id ?? '';
     res = await owner.browser.send('post', `${P}/academics`, TENTH);
     const academicId = profileOf(res).academics[0]?.id ?? '';
 
@@ -267,6 +297,8 @@ describe('ownership', () => {
       for (const attempt of [
         intruder.browser.send('put', `${P}/experiences/${experienceId}`, EXPERIENCE),
         intruder.browser.send('delete', `${P}/experiences/${experienceId}`),
+        intruder.browser.send('put', `${P}/activities/${activityId}`, ACTIVITY),
+        intruder.browser.send('delete', `${P}/activities/${activityId}`),
         intruder.browser.send('put', `${P}/academics/${academicId}`, TENTH),
         intruder.browser.send('delete', `${P}/academics/${academicId}`),
       ]) {
@@ -275,6 +307,7 @@ describe('ownership', () => {
     }
     const after = profileOf(await owner.browser.send('get', P));
     expect(after.experiences).toHaveLength(1);
+    expect(after.activities).toHaveLength(1);
     expect(after.academics).toHaveLength(1);
   });
 
@@ -323,6 +356,15 @@ describe('experiences, projects and certifications', () => {
       ['experiences', EXPERIENCE, { title: 'Senior intern' }],
       ['projects', { title: 'Bus planner', techStack: ['Go'] }, { title: 'Route planner' }],
       ['certifications', { name: 'Cloud basics', issuer: 'Example' }, { name: 'Cloud advanced' }],
+      [
+        'activities',
+        {
+          kind: 'POSITION_OF_RESPONSIBILITY',
+          title: 'Club secretary',
+          organisation: 'Coding club',
+        },
+        { title: 'Club president', description: 'Ran weekly contests.\nGrew the club to 200.' },
+      ],
     ] as const;
     for (const [path, body, change] of cases) {
       let res = await browser.send('post', `${P}/${path}`, body);

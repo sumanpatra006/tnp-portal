@@ -67,7 +67,7 @@ registry.registerPath({
   method: 'patch',
   path: '/departments/{id}',
   tags: ['institution'],
-  summary: 'Rename a department, or turn it off or on',
+  summary: 'Rename a department, set the degree it awards, or turn it off or on',
   security,
   request: { params: departmentIdParams, body: json(updateDepartmentSchema) },
   responses: {

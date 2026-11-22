@@ -102,8 +102,20 @@ test('a student completes and submits their profile on a phone', async ({ page, 
 
   // Autosaved fields.
   await page.getByLabel('CGPA', { exact: true }).fill('8.42');
+  await page.getByLabel('Mobile number').fill('98765 43210');
   await page.getByLabel('Gap years').click();
   await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 15_000 });
+
+  // Resume details: a skill group and an activity.
+  await page.getByLabel('Languages').fill('Python');
+  await page.getByLabel('Languages').press('Enter');
+  await expect(page.getByRole('list', { name: 'Languages' })).toContainText('Python');
+  await page.getByRole('button', { name: 'Add an activity' }).click();
+  const activity = page.getByRole('form', { name: 'Add an activity' });
+  await activity.getByLabel('Role or title').fill('Technical secretary');
+  await activity.getByRole('button', { name: 'Save' }).click();
+  await expect(activity).toBeHidden();
+  await expect(page.getByText('Technical secretary')).toBeVisible();
 
   await page.getByLabel('Add photo').setInputFiles({
     name: 'me.jpg',

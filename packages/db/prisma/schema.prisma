@@ -57,6 +57,7 @@ model Institution {
   documents          Document[]
   experiences        Experience[]
   projects           Project[]
+  activities         Activity[]
   certifications     Certification[]
   changeRequests     ChangeRequest[]
   uploads            Upload[]
@@ -163,6 +164,8 @@ model Department {
   /// CSE, IT, CSE_AIML ...
   code          String
   name          String
+  /// The degree the department awards, as printed on a resume, e.g. "B.Tech in Computer Science and Engineering".
+  degreeName    String?
   isActive      Boolean     @default(true)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
@@ -248,7 +251,12 @@ enum ExpType {
   INTERNSHIP
   APPRENTICESHIP
   JOB
+}
+
+enum ActivityKind {
   POSITION_OF_RESPONSIBILITY
+  EXTRACURRICULAR
+  ACHIEVEMENT
 }
 
 enum RequestStatus {
@@ -274,6 +282,11 @@ model StudentProfile {
   activeBacklogs     Int                @default(0)
   totalBacklogs      Int                @default(0)
   gapYears           Int                @default(0)
+  /// Skills by group, as a resume lists them; `skills` holds the ones in no group ("Other").
+  skillLanguages     String[]           @default([])
+  skillFrameworks    String[]           @default([])
+  skillTools         String[]           @default([])
+  skillLibraries     String[]           @default([])
   skills             String[]
   linkedinUrl        String?
   githubUrl          String?
@@ -295,6 +308,7 @@ model StudentProfile {
   documents          Document[]
   experiences        Experience[]
   projects           Project[]
+  activities         Activity[]
   certifications     Certification[]
   changeRequests     ChangeRequest[]
   verificationEvents VerificationEvent[]
@@ -367,6 +381,7 @@ model Experience {
   type          ExpType
   title         String
   organisation  String
+  location      String?
   description   String?
   startDate     DateTime       @db.Date
   endDate       DateTime?      @db.Date
@@ -377,6 +392,27 @@ model Experience {
   @@index([studentId])
   @@index([institutionId])
   @@map("experiences")
+}
+
+/// Leadership, extracurriculars and achievements, printed under "Leadership and Activities".
+model Activity {
+  id            String         @id @default(cuid())
+  institutionId String
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  kind          ActivityKind
+  title         String
+  organisation  String?
+  description   String?
+  startDate     DateTime?      @db.Date
+  endDate       DateTime?      @db.Date
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([studentId])
+  @@index([institutionId])
+  @@map("activities")
 }
 
 model Project {

@@ -9,6 +9,7 @@ import {
   type CertificationInput,
   type ExperienceInput,
   type ProjectInput,
+  type ActivityInput,
   type Role,
   type UpdateProfileInput,
 } from '@tnp/shared';
@@ -50,6 +51,7 @@ const experienceData = (i: ExperienceInput) => ({
   type: i.type,
   title: i.title,
   organisation: i.organisation,
+  location: i.location ?? null,
   description: i.description ?? null,
   startDate: fromDay(i.startDate) as Date,
   endDate: fromDay(i.endDate) ?? null,
@@ -61,6 +63,14 @@ const projectData = (i: ProjectInput) => ({
   techStack: i.techStack,
   repoUrl: i.repoUrl ?? null,
   liveUrl: i.liveUrl ?? null,
+  startDate: fromDay(i.startDate) ?? null,
+  endDate: fromDay(i.endDate) ?? null,
+});
+const activityData = (i: ActivityInput) => ({
+  kind: i.kind,
+  title: i.title,
+  organisation: i.organisation ?? null,
+  description: i.description ?? null,
   startDate: fromDay(i.startDate) ?? null,
   endDate: fromDay(i.endDate) ?? null,
 });
@@ -187,12 +197,14 @@ export function createStudentsService(deps: {
       if (input.photoKey) {
         await deps.files.ownReadyUpload(db, profile.userId, input.photoKey, 'PROFILE_PHOTO');
       }
-      const { dateOfBirth, cgpa, ...rest } = input;
-      await repo(db).updateProfile(profile.id, {
+      const { dateOfBirth, cgpa, phone, ...rest } = input;
+      const data = {
         ...rest,
         ...(dateOfBirth !== undefined ? { dateOfBirth: fromDay(dateOfBirth) } : {}),
         ...(cgpa !== undefined ? { cgpa: cgpa === null ? null : cgpa.toFixed(2) } : {}),
-      });
+      };
+      if (phone === undefined) await repo(db).updateProfile(profile.id, data);
+      else await repo(db).updateProfileAndPhone(profile.id, data, { id: profile.userId, phone });
     }),
 
     addAcademic: change(async (db, profile, input: AcademicRecordInput) => {
@@ -264,6 +276,16 @@ export function createStudentsService(deps: {
     }),
     removeProject: change(async (db, profile, id: string) => {
       written(await repo(db).projects.remove(profile.id, id), 'Project');
+    }),
+
+    addActivity: change((db, profile, input: ActivityInput) =>
+      repo(db).activities.create({ studentId: profile.id, ...activityData(input) }),
+    ),
+    replaceActivity: change(async (db, profile, id: string, input: ActivityInput) => {
+      written(await repo(db).activities.update(profile.id, id, activityData(input)), 'Activity');
+    }),
+    removeActivity: change(async (db, profile, id: string) => {
+      written(await repo(db).activities.remove(profile.id, id), 'Activity');
     }),
 
     addCertification: change(async (db, profile, input: CertificationInput) => {

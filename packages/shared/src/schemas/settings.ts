@@ -56,6 +56,7 @@ export const departmentSchema = z.object({
   id: z.string(),
   code: z.string(),
   name: z.string(),
+  degreeName: z.string().nullable(),
   isActive: z.boolean(),
 });
 export type Department = z.infer<typeof departmentSchema>;
@@ -66,6 +67,14 @@ const departmentName = z
   .min(1, 'Enter the department’s name.')
   .max(120, 'Use at most 120 characters.');
 
+/** The degree as printed on a resume, e.g. "B.Tech in Computer Science and Engineering". */
+const degreeName = z
+  .string()
+  .trim()
+  .max(120, 'Use at most 120 characters.')
+  .transform((v) => v || null)
+  .nullable();
+
 export const createDepartmentSchema = z.object({
   /** The short code students and the student list use, like CSE or CSE_AIML. */
   code: z
@@ -74,13 +83,14 @@ export const createDepartmentSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9_]{1,20}$/, 'Use up to 20 letters, digits or underscores, like CSE_AIML.'),
   name: departmentName,
+  degreeName: degreeName.optional(),
 });
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>;
 
 export const updateDepartmentSchema = z
-  .object({ name: departmentName, isActive: z.boolean() })
+  .object({ name: departmentName, degreeName, isActive: z.boolean() })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Send a name, an active flag, or both.');
+  .refine((v) => Object.keys(v).length > 0, 'Send a name, degree name or active flag.');
 export type UpdateDepartmentInput = z.infer<typeof updateDepartmentSchema>;
 
 export const departmentIdParams = z.object({ id: idSchema });

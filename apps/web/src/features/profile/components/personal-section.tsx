@@ -130,6 +130,17 @@ export function PersonalSection({
         ))}
       </dl>
       <div className="grid gap-4 sm:grid-cols-2">
+        <AutoInput
+          field="phone"
+          label="Mobile number"
+          hint="Printed on your resume. 10 digits."
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel-national"
+          // Stored as +91XXXXXXXXXX; shown as typed, "98765 43210".
+          initial={profile.phone ? `${profile.phone.slice(3, 8)} ${profile.phone.slice(8)}` : ''}
+          autosave={autosave}
+        />
         {locked ? (
           <>
             <Locked

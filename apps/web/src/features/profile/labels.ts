@@ -39,7 +39,12 @@ export const EXP_LABEL = {
   INTERNSHIP: 'Internship',
   APPRENTICESHIP: 'Apprenticeship',
   JOB: 'Job',
+} as const;
+
+export const ACTIVITY_LABEL = {
   POSITION_OF_RESPONSIBILITY: 'Position of responsibility',
+  EXTRACURRICULAR: 'Extracurricular',
+  ACHIEVEMENT: 'Achievement',
 } as const;
 
 export const STATUS_LABEL: Record<VerificationStatus, string> = {
@@ -57,6 +62,7 @@ export const SECTION = {
   documents: 'documents',
   experience: 'experience',
   projects: 'projects',
+  activities: 'activities',
   certifications: 'certifications',
   skills: 'skills',
 } as const;

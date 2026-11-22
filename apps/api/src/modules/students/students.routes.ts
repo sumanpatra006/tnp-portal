@@ -5,6 +5,7 @@ import {
   experienceInputSchema,
   idSchema,
   projectInputSchema,
+  activityInputSchema,
   studentProfileSchema,
   updateProfileSchema,
 } from '@tnp/shared';
@@ -48,6 +49,7 @@ const COLLECTIONS = [
   },
   { path: 'experiences', schema: experienceInputSchema, what: 'an experience' },
   { path: 'projects', schema: projectInputSchema, what: 'a project' },
+  { path: 'activities', schema: activityInputSchema, what: 'an activity or achievement' },
   { path: 'certifications', schema: certificationInputSchema, what: 'a certification' },
 ] as const;
 
@@ -158,6 +160,10 @@ export function studentsRoutes(c: StudentsController, authenticate: RequestHandl
   router.post('/projects', validate({ body: projectInputSchema }), c.addProject);
   router.put('/projects/:id', byId, validate({ body: projectInputSchema }), c.replaceProject);
   router.delete('/projects/:id', byId, c.removeProject);
+
+  router.post('/activities', validate({ body: activityInputSchema }), c.addActivity);
+  router.put('/activities/:id', byId, validate({ body: activityInputSchema }), c.replaceActivity);
+  router.delete('/activities/:id', byId, c.removeActivity);
 
   router.post('/certifications', validate({ body: certificationInputSchema }), c.addCertification);
   router.put(

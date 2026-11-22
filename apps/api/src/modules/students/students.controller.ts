@@ -4,6 +4,7 @@ import type {
   CertificationInput,
   ExperienceInput,
   ProjectInput,
+  ActivityInput,
   UpdateProfileInput,
 } from '@tnp/shared';
 import type { Request, RequestHandler } from 'express';
@@ -58,6 +59,12 @@ export function createStudentsController(s: StudentsService) {
       s.replaceProject(c.db, c.actor, c.id, c.body as ProjectInput),
     ),
     removeProject: handle(200, (c) => s.removeProject(c.db, c.actor, c.id)),
+
+    addActivity: handle(201, (c) => s.addActivity(c.db, c.actor, c.body as ActivityInput)),
+    replaceActivity: handle(200, (c) =>
+      s.replaceActivity(c.db, c.actor, c.id, c.body as ActivityInput),
+    ),
+    removeActivity: handle(200, (c) => s.removeActivity(c.db, c.actor, c.id)),
 
     addCertification: handle(201, (c) =>
       s.addCertification(c.db, c.actor, c.body as CertificationInput),

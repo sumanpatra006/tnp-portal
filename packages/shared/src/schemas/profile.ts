@@ -24,12 +24,13 @@ export const DOC_TYPES = [
   'PROFILE_PHOTO',
   'OTHER',
 ] as const;
-export const EXP_TYPES = [
-  'INTERNSHIP',
-  'APPRENTICESHIP',
-  'JOB',
+export const EXP_TYPES = ['INTERNSHIP', 'APPRENTICESHIP', 'JOB'] as const;
+export const ACTIVITY_KINDS = [
   'POSITION_OF_RESPONSIBILITY',
+  'EXTRACURRICULAR',
+  'ACHIEVEMENT',
 ] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 export type AcademicLevel = (typeof ACADEMIC_LEVELS)[number];
@@ -62,6 +63,18 @@ const tags = (maxItems: number) =>
     .transform((items) => [...new Map(items.map((t) => [t.toLowerCase(), t])).values()]);
 const gpa = z.number().min(0).max(10).multipleOf(0.01);
 
+/** An Indian mobile number, stored as +91 and 10 digits; spaces, dashes and a leading 0 are fine. */
+export const indianMobileSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s-]/g, ''))
+  .pipe(
+    z
+      .string()
+      .regex(/^(?:\+91|0)?[6-9]\d{9}$/, 'Enter a 10-digit Indian mobile number, like 98765 43210.'),
+  )
+  .transform((v) => `+91${v.slice(-10)}`);
+
 const endNotBeforeStart = (
   v: { startDate?: string | null; endDate?: string | null },
   ctx: z.core.$RefinementCtx,
@@ -85,6 +98,12 @@ export const profileFieldsSchema = z.object({
   activeBacklogs: z.int().min(0).max(50),
   totalBacklogs: z.int().min(0).max(100),
   gapYears: z.int().min(0).max(10),
+  phone: indianMobileSchema.nullable(),
+  skillLanguages: tags(20),
+  skillFrameworks: tags(20),
+  skillTools: tags(20),
+  skillLibraries: tags(20),
+  /** Skills in no group; the resume lists them as "Other". */
   skills: tags(30),
   linkedinUrl: webUrl.nullable(),
   githubUrl: webUrl.nullable(),
@@ -158,6 +177,9 @@ export const experienceInputSchema = z
     type: z.enum(EXP_TYPES),
     title: text(100),
     organisation: text(120),
+    /** City, or "Remote". */
+    location: optionalText(80),
+    /** One point per line; each line becomes a bullet on the resume. */
     description: optionalText(2000),
     startDate: isoDate,
     endDate: isoDate.nullable().optional(),
@@ -178,6 +200,19 @@ export const projectInputSchema = z
   })
   .superRefine(endNotBeforeStart);
 export type ProjectInput = z.infer<typeof projectInputSchema>;
+
+export const activityInputSchema = z
+  .object({
+    kind: z.enum(ACTIVITY_KINDS),
+    title: text(100),
+    organisation: optionalText(120),
+    /** One point per line; each line becomes a bullet on the resume. */
+    description: optionalText(2000),
+    startDate: isoDate.nullable().optional(),
+    endDate: isoDate.nullable().optional(),
+  })
+  .superRefine(endNotBeforeStart);
+export type ActivityInput = z.infer<typeof activityInputSchema>;
 
 export const certificationInputSchema = z.object({
   name: text(120),
@@ -219,6 +254,7 @@ export const experienceSchema = z.object({
   type: z.enum(EXP_TYPES),
   title: z.string(),
   organisation: z.string(),
+  location: z.string().nullable(),
   description: z.string().nullable(),
   startDate: isoDate,
   endDate: isoDate.nullable(),
@@ -232,6 +268,16 @@ export const projectSchema = z.object({
   techStack: z.array(z.string()),
   repoUrl: z.string().nullable(),
   liveUrl: z.string().nullable(),
+  startDate: isoDate.nullable(),
+  endDate: isoDate.nullable(),
+});
+
+export const activitySchema = z.object({
+  id: z.string(),
+  kind: z.enum(ACTIVITY_KINDS),
+  title: z.string(),
+  organisation: z.string().nullable(),
+  description: z.string().nullable(),
   startDate: isoDate.nullable(),
   endDate: isoDate.nullable(),
 });
@@ -275,7 +321,13 @@ export const studentProfileSchema = z.object({
   regNo: z.string(),
   name: z.string(),
   email: z.string(),
-  department: z.object({ id: z.string(), code: z.string(), name: z.string() }),
+  phone: z.string().nullable(),
+  department: z.object({
+    id: z.string(),
+    code: z.string(),
+    name: z.string(),
+    degreeName: z.string().nullable(),
+  }),
   graduationYear: z.int(),
   gender: z.enum(GENDERS).nullable(),
   dateOfBirth: isoDate.nullable(),
@@ -284,6 +336,10 @@ export const studentProfileSchema = z.object({
   activeBacklogs: z.int(),
   totalBacklogs: z.int(),
   gapYears: z.int(),
+  skillLanguages: z.array(z.string()),
+  skillFrameworks: z.array(z.string()),
+  skillTools: z.array(z.string()),
+  skillLibraries: z.array(z.string()),
   skills: z.array(z.string()),
   linkedinUrl: z.string().nullable(),
   githubUrl: z.string().nullable(),
@@ -303,6 +359,7 @@ export const studentProfileSchema = z.object({
   documents: z.array(studentDocumentSchema),
   experiences: z.array(experienceSchema),
   projects: z.array(projectSchema),
+  activities: z.array(activitySchema),
   certifications: z.array(certificationSchema),
   updatedAt: z.iso.datetime(),
 });

@@ -26,7 +26,10 @@ export function createSettingsRepository(db: TenantPrisma) {
     departments: () => db.department.findMany({ orderBy: { code: 'asc' } }),
 
     /** Null when the college already has a department with this code. */
-    async createDepartment(data: { code: string; name: string }, audit: (id: string) => AuditRow) {
+    async createDepartment(
+      data: { code: string; name: string; degreeName?: string | null },
+      audit: (id: string) => AuditRow,
+    ) {
       try {
         return await db.$transaction(async (tx) => {
           // institutionId is stamped by the tenant client.
@@ -45,7 +48,7 @@ export function createSettingsRepository(db: TenantPrisma) {
     /** Null when there is no such department here. */
     updateDepartment: (
       id: string,
-      data: { name?: string; isActive?: boolean },
+      data: { name?: string; degreeName?: string | null; isActive?: boolean },
       audit: (before: unknown) => AuditRow,
     ) =>
       db.$transaction(async (tx) => {

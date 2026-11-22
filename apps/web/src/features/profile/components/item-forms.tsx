@@ -2,10 +2,13 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  ACTIVITY_KINDS,
+  activityInputSchema,
   certificationInputSchema,
   EXP_TYPES,
   experienceInputSchema,
   projectInputSchema,
+  type ActivityInput,
   type CertificationInput,
   type ExperienceInput,
   type ProjectInput,
@@ -35,7 +38,7 @@ import type { z } from 'zod';
 import { FormAlert } from '@/features/auth/components/form-alert';
 import { applyServerError } from '@/features/auth/errors';
 import { useSaveItem, type Collection } from '../api';
-import { EXP_LABEL } from '../labels';
+import { ACTIVITY_LABEL, EXP_LABEL } from '../labels';
 
 type ItemsCollection = Exclude<Collection, 'academics'>;
 type FormProps<T> = { item?: T & { id: string }; onDone: () => void };
@@ -155,8 +158,11 @@ export function ExperienceForm({ item, onDone }: FormProps<ExperienceInput>) {
       <Field label="Role" error={err(form, 'title')}>
         <Input {...form.register('title')} />
       </Field>
-      <Field label="Organisation" error={err(form, 'organisation')} className="sm:col-span-2">
+      <Field label="Organisation" error={err(form, 'organisation')}>
         <Input {...form.register('organisation')} autoComplete="organization" />
+      </Field>
+      <Field label="Location (optional)" hint="City, or Remote." error={err(form, 'location')}>
+        <Input {...form.register('location', blankToNull)} />
       </Field>
       <Field label="Started" error={err(form, 'startDate')}>
         <Input type="date" {...form.register('startDate')} />
@@ -166,10 +172,11 @@ export function ExperienceForm({ item, onDone }: FormProps<ExperienceInput>) {
       </Field>
       <Field
         label="What you did (optional)"
+        hint="One point per line. Each line becomes a bullet on your resume."
         error={err(form, 'description')}
         className="sm:col-span-2"
       >
-        <Textarea rows={3} {...form.register('description', blankToNull)} />
+        <Textarea rows={4} {...form.register('description', blankToNull)} />
       </Field>
       <Field
         label="Technologies (optional)"
@@ -202,10 +209,11 @@ export function ProjectForm({ item, onDone }: FormProps<ProjectInput>) {
       </Field>
       <Field
         label="What it does (optional)"
+        hint="One point per line. Each line becomes a bullet on your resume."
         error={err(form, 'description')}
         className="sm:col-span-2"
       >
-        <Textarea rows={3} {...form.register('description', blankToNull)} />
+        <Textarea rows={4} {...form.register('description', blankToNull)} />
       </Field>
       <Field
         label="Built with (optional)"
@@ -220,6 +228,74 @@ export function ProjectForm({ item, onDone }: FormProps<ProjectInput>) {
       </Field>
       <Field label="Live link (optional)" error={err(form, 'liveUrl')}>
         <Input type="url" inputMode="url" {...form.register('liveUrl', blankToNull)} />
+      </Field>
+    </FormShell>
+  );
+}
+
+export function ActivityForm({ item, onDone }: FormProps<ActivityInput>) {
+  const { form, alert, saving, submit } = useItemForm<ActivityInput>(
+    'activities',
+    activityInputSchema,
+    item,
+    { kind: 'POSITION_OF_RESPONSIBILITY', title: '' },
+    onDone,
+  );
+  return (
+    <FormShell
+      label={item ? `Edit ${item.title}` : 'Add an activity'}
+      onSubmit={() => void submit()}
+      {...{ alert, saving, onDone }}
+    >
+      <Field label="Kind" error={err(form, 'kind')}>
+        {/* Field labels its direct child, so the select is driven by watch/setValue. */}
+        <Select
+          value={form.watch('kind')}
+          onValueChange={(v) => form.setValue('kind', v as ActivityInput['kind'])}
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ACTIVITY_KINDS.map((k) => (
+              <SelectItem key={k} value={k}>
+                {ACTIVITY_LABEL[k]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field
+        label="Role or title"
+        hint="Like Secretary, or First prize."
+        error={err(form, 'title')}
+      >
+        <Input {...form.register('title')} />
+      </Field>
+      <Field
+        label="Club, event or organisation (optional)"
+        error={err(form, 'organisation')}
+        className="sm:col-span-2"
+      >
+        <Input {...form.register('organisation', blankToNull)} />
+      </Field>
+      <Field label="Started (optional)" error={err(form, 'startDate')}>
+        <Input type="date" {...form.register('startDate', blankToNull)} />
+      </Field>
+      <Field
+        label="Ended (optional)"
+        hint="Leave empty if it is ongoing."
+        error={err(form, 'endDate')}
+      >
+        <Input type="date" {...form.register('endDate', blankToNull)} />
+      </Field>
+      <Field
+        label="What you did (optional)"
+        hint="One point per line. Each line becomes a bullet on your resume."
+        error={err(form, 'description')}
+        className="sm:col-span-2"
+      >
+        <Textarea rows={4} {...form.register('description', blankToNull)} />
       </Field>
     </FormShell>
   );

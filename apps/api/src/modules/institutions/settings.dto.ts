@@ -26,6 +26,7 @@ export const toDepartment = (row: DepartmentRow): Department => ({
   id: row.id,
   code: row.code,
   name: row.name,
+  degreeName: row.degreeName,
   isActive: row.isActive,
 });
 

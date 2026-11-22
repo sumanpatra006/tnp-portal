@@ -121,6 +121,21 @@ describe('departments', () => {
     expect(await audits(collegeA.id, 'department.update')).toHaveLength(1);
   });
 
+  it('records the degree each department awards, for resumes', async () => {
+    const { browser } = await admin(collegeA);
+    const created = await browser.send('post', '/api/v1/departments', {
+      code: 'MECH',
+      name: 'Mechanical Engineering',
+      degreeName: 'B.Tech in Mechanical Engineering',
+    });
+    expect(created.body).toMatchObject({
+      department: { degreeName: 'B.Tech in Mechanical Engineering' },
+    });
+    const { id } = (created.body as { department: { id: string } }).department;
+    const cleared = await browser.send('patch', `/api/v1/departments/${id}`, { degreeName: '' });
+    expect(cleared.body).toMatchObject({ department: { degreeName: null } });
+  });
+
   it('keeps each college to its own departments', async () => {
     const a = await admin(collegeA);
     const b = await admin(collegeB);

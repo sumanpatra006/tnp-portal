@@ -1,4 +1,12 @@
-import type { AcademicRecord, Certification, Document, Experience, Prisma, Project } from '@tnp/db';
+import type {
+  AcademicRecord,
+  Activity,
+  Certification,
+  Document,
+  Experience,
+  Prisma,
+  Project,
+} from '@tnp/db';
 import { profileCompleteness, type StudentProfileDto } from '@tnp/shared';
 import type { FullProfile } from './students.repository.js';
 
@@ -39,6 +47,7 @@ export const toExperience = (e: Experience) => ({
   type: e.type,
   title: e.title,
   organisation: e.organisation,
+  location: e.location,
   description: e.description,
   startDate: toDay(e.startDate) ?? '',
   endDate: toDay(e.endDate),
@@ -54,6 +63,16 @@ export const toProject = (p: Project) => ({
   liveUrl: p.liveUrl,
   startDate: toDay(p.startDate),
   endDate: toDay(p.endDate),
+});
+
+export const toActivity = (a: Activity) => ({
+  id: a.id,
+  kind: a.kind,
+  title: a.title,
+  organisation: a.organisation,
+  description: a.description,
+  startDate: toDay(a.startDate),
+  endDate: toDay(a.endDate),
 });
 
 export const toCertification = (c: Certification) => ({
@@ -74,6 +93,7 @@ export function toProfile(
     regNo: p.regNo,
     name: p.user.name,
     email: p.user.email,
+    phone: p.user.phone,
     department: p.department,
     graduationYear: p.graduationYear,
     gender: p.gender,
@@ -83,6 +103,10 @@ export function toProfile(
     activeBacklogs: p.activeBacklogs,
     totalBacklogs: p.totalBacklogs,
     gapYears: p.gapYears,
+    skillLanguages: p.skillLanguages,
+    skillFrameworks: p.skillFrameworks,
+    skillTools: p.skillTools,
+    skillLibraries: p.skillLibraries,
     skills: p.skills,
     linkedinUrl: p.linkedinUrl,
     githubUrl: p.githubUrl,
@@ -98,6 +122,7 @@ export function toProfile(
     documents: p.documents.map(toDocument),
     experiences: p.experiences.map(toExperience),
     projects: p.projects.map(toProject),
+    activities: p.activities.map(toActivity),
     certifications: p.certifications.map(toCertification),
     updatedAt: p.updatedAt.toISOString(),
   };

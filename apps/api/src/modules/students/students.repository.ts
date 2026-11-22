@@ -17,13 +17,14 @@ async function guarded<T>(op: () => Promise<T>): Promise<T | null | 'duplicate'>
 }
 
 const fullProfile = {
-  user: { select: { name: true, email: true } },
-  department: { select: { id: true, code: true, name: true } },
+  user: { select: { name: true, email: true, phone: true } },
+  department: { select: { id: true, code: true, name: true, degreeName: true } },
   academics: { orderBy: [{ level: 'asc' }, { semester: 'asc' }] },
   // Nested reads are not filtered by the tenant client, so soft deletes are excluded here.
   documents: { where: { deletedAt: null }, orderBy: { uploadedAt: 'asc' } },
   experiences: { orderBy: { startDate: 'desc' } },
   projects: { orderBy: { createdAt: 'asc' } },
+  activities: { orderBy: [{ startDate: 'desc' }, { createdAt: 'asc' }] },
   certifications: { orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.StudentProfileInclude;
 
@@ -76,6 +77,17 @@ export function createStudentsRepository(db: TenantPrisma) {
 
     updateProfile: (id: string, data: Prisma.StudentProfileUncheckedUpdateInput) =>
       db.studentProfile.update({ where: { id }, data }),
+
+    /** The profile's fields and the phone, which lives on the student's user, together. */
+    updateProfileAndPhone: (
+      id: string,
+      data: Prisma.StudentProfileUncheckedUpdateInput,
+      user: { id: string; phone: string | null },
+    ) =>
+      db.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: user.id }, data: { phone: user.phone } });
+        await tx.studentProfile.update({ where: { id }, data });
+      }),
 
     ownsDocument: async (studentId: string, id: string) =>
       Boolean(await db.document.findFirst({ where: { id, studentId }, select: { id: true } })),
@@ -132,6 +144,15 @@ export function createStudentsRepository(db: TenantPrisma) {
         guarded(() => db.project.update({ where: { id, studentId }, data })),
       remove: (studentId: string, id: string) =>
         guarded(() => db.project.delete({ where: { id, studentId } })),
+    },
+
+    activities: {
+      create: (data: Omit<Prisma.ActivityUncheckedCreateInput, 'institutionId'> & Owned) =>
+        db.activity.create({ data: owned(data) }),
+      update: (studentId: string, id: string, data: Prisma.ActivityUncheckedUpdateInput) =>
+        guarded(() => db.activity.update({ where: { id, studentId }, data })),
+      remove: (studentId: string, id: string) =>
+        guarded(() => db.activity.delete({ where: { id, studentId } })),
     },
 
     certifications: {

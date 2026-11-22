@@ -1,5 +1,7 @@
 import {
+  ACTIVITY_KINDS,
   DOC_TYPES,
+  EXP_TYPES,
   GENDERS,
   MAX_SEMESTER,
   PROFILE_REQUIREMENTS,
@@ -8,7 +10,9 @@ import {
 } from '@tnp/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  ACTIVITY_LABEL,
   DOC_TYPE_OPTIONS,
+  EXP_LABEL,
   GENDER_OPTIONS,
   REQUIREMENTS,
   SEMESTERS,
@@ -24,5 +28,7 @@ describe('profile builder constants', () => {
     expect(UPLOAD_LIMIT_BYTES).toBe(UPLOAD_MAX_BYTES);
     expect(SEMESTERS).toBe(MAX_SEMESTER);
     expect(Object.keys(STATUS_LABEL)).toEqual([...VERIFICATION_STATUSES]);
+    expect(Object.keys(EXP_LABEL)).toEqual([...EXP_TYPES]);
+    expect(Object.keys(ACTIVITY_LABEL)).toEqual([...ACTIVITY_KINDS]);
   });
 });

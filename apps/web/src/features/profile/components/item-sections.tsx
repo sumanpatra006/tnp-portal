@@ -8,7 +8,7 @@ import { useState, type ComponentType, type ReactNode } from 'react';
 import { FormAlert } from '@/features/auth/components/form-alert';
 import { errorMessage } from '@/features/auth/errors';
 import { useRemoveItem, type Collection } from '../api';
-import { EXP_LABEL, formatDay, SECTION } from '../labels';
+import { ACTIVITY_LABEL, EXP_LABEL, formatDay, SECTION } from '../labels';
 import { ConfirmRemove } from './confirm-remove';
 import { Section } from './section';
 
@@ -17,6 +17,7 @@ type ItemsCollection = Exclude<Collection, 'academics'>;
 // The forms (and the form libraries) load when a student first opens one.
 const ExperienceForm = dynamic(() => import('./item-forms').then((m) => m.ExperienceForm));
 const ProjectForm = dynamic(() => import('./item-forms').then((m) => m.ProjectForm));
+const ActivityForm = dynamic(() => import('./item-forms').then((m) => m.ActivityForm));
 const CertificationForm = dynamic(() => import('./item-forms').then((m) => m.CertificationForm));
 
 const period = (start: string | null, end: string | null) =>
@@ -100,12 +101,14 @@ export function ExperienceSection({ profile }: { profile: StudentProfileDto }) {
     <Items
       id={SECTION.experience}
       title="Experience"
-      description="Internships, jobs and positions of responsibility."
+      description="Internships, apprenticeships and jobs."
       collection="experiences"
       items={profile.experiences}
       summary={(e) => ({
         name: `${e.title}, ${e.organisation}`,
-        meta: `${EXP_LABEL[e.type]} · ${period(e.startDate, e.endDate)}`,
+        meta: [EXP_LABEL[e.type], e.location, period(e.startDate, e.endDate)]
+          .filter(Boolean)
+          .join(' · '),
       })}
       Form={
         ExperienceForm as ComponentType<{
@@ -134,6 +137,29 @@ export function ProjectsSection({ profile }: { profile: StudentProfileDto }) {
         }>
       }
       addLabel="Add a project"
+    />
+  );
+}
+
+export function ActivitiesSection({ profile }: { profile: StudentProfileDto }) {
+  return (
+    <Items
+      id={SECTION.activities}
+      title="Activities and achievements"
+      description="Positions of responsibility, clubs, sports, competitions and awards."
+      collection="activities"
+      items={profile.activities}
+      summary={(a) => ({
+        name: a.organisation ? `${a.title}, ${a.organisation}` : a.title,
+        meta: [ACTIVITY_LABEL[a.kind], period(a.startDate, a.endDate)].filter(Boolean).join(' · '),
+      })}
+      Form={
+        ActivityForm as ComponentType<{
+          item?: StudentProfileDto['activities'][number];
+          onDone: () => void;
+        }>
+      }
+      addLabel="Add an activity"
     />
   );
 }

@@ -10,6 +10,7 @@ import type {
   StudentProfileDto,
   UpdateProfileInput,
   UploadPurpose,
+  ActivityInput,
 } from '@tnp/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, send } from '@/lib/api';
@@ -36,11 +37,12 @@ function useProfileWrite<V>(write: (vars: V) => Promise<ProfileBody>) {
 export const useUpdateProfile = () =>
   useProfileWrite((body: UpdateProfileInput) => send<ProfileBody>(BASE, 'PATCH', body));
 
-export type Collection = 'academics' | 'experiences' | 'projects' | 'certifications';
+export type Collection = 'academics' | 'experiences' | 'projects' | 'activities' | 'certifications';
 type CollectionInput = {
   academics: AcademicRecordInput;
   experiences: ExperienceInput;
   projects: ProjectInput;
+  activities: ActivityInput;
   certifications: CertificationInput;
 };
 

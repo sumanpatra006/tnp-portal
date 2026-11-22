@@ -24,15 +24,69 @@ const roleName = (role: Role) =>
     .join(' ');
 
 const DEPARTMENTS = [
-  { code: 'CSE', name: 'Computer Science and Engineering', skills: ['Java', 'SQL', 'React'] },
-  { code: 'IT', name: 'Information Technology', skills: ['Python', 'Node.js', 'PostgreSQL'] },
+  {
+    code: 'CSE',
+    name: 'Computer Science and Engineering',
+    degreeName: 'B.Tech in Computer Science and Engineering',
+    skills: ['Java', 'SQL', 'React'],
+    groups: {
+      skillLanguages: ['Java', 'Python', 'SQL'],
+      skillFrameworks: ['React', 'Spring Boot'],
+      skillTools: ['Git', 'Docker'],
+      skillLibraries: ['pandas'],
+    },
+  },
+  {
+    code: 'IT',
+    name: 'Information Technology',
+    degreeName: 'B.Tech in Information Technology',
+    skills: ['Python', 'Node.js', 'PostgreSQL'],
+    groups: {
+      skillLanguages: ['Python', 'JavaScript', 'SQL'],
+      skillFrameworks: ['Node.js', 'Express'],
+      skillTools: ['Git', 'PostgreSQL'],
+      skillLibraries: ['NumPy'],
+    },
+  },
   {
     code: 'ECE',
     name: 'Electronics and Communication Engineering',
+    degreeName: 'B.Tech in Electronics and Communication Engineering',
     skills: ['Embedded C', 'MATLAB', 'VLSI'],
+    groups: {
+      skillLanguages: ['Embedded C', 'Verilog'],
+      skillFrameworks: [],
+      skillTools: ['MATLAB', 'Keil'],
+      skillLibraries: [],
+    },
   },
-  { code: 'ME', name: 'Mechanical Engineering', skills: ['AutoCAD', 'SolidWorks', 'ANSYS'] },
+  {
+    code: 'ME',
+    name: 'Mechanical Engineering',
+    degreeName: 'B.Tech in Mechanical Engineering',
+    skills: ['AutoCAD', 'SolidWorks', 'ANSYS'],
+    groups: {
+      skillLanguages: ['Python'],
+      skillFrameworks: [],
+      skillTools: ['AutoCAD', 'SolidWorks', 'ANSYS'],
+      skillLibraries: [],
+    },
+  },
 ] as const;
+
+/** A department's skill groups as fresh, writable lists. */
+const skillGroups = (deptIndex: number) => {
+  const g = DEPARTMENTS[deptIndex]!.groups;
+  return {
+    skillLanguages: [...g.skillLanguages],
+    skillFrameworks: [...g.skillFrameworks],
+    skillTools: [...g.skillTools],
+    skillLibraries: [...g.skillLibraries],
+  };
+};
+
+/** Fake mobile numbers in one obviously made-up block: +91 90000 00001, 00002 … */
+const samplePhone = (n: number) => `+919000000${String(n).padStart(3, '0')}`;
 
 // Clearly fake people: fixed names, `.test` emails, DEMO2026xxx registration numbers.
 const STUDENT_NAMES: [string, Gender][] = [
@@ -92,12 +146,12 @@ function statusFor(i: number): VerificationStatus {
 
 async function seedStudents(institutionId: string, slug: string) {
   const departments = [];
-  for (const { code, name } of DEPARTMENTS) {
+  for (const { code, name, degreeName } of DEPARTMENTS) {
     departments.push(
       await prisma.department.upsert({
         where: { institutionId_code: { institutionId, code } },
-        update: {},
-        create: { institutionId, code, name },
+        update: { degreeName },
+        create: { institutionId, code, name, degreeName },
       }),
     );
   }
@@ -109,12 +163,25 @@ async function seedStudents(institutionId: string, slug: string) {
   for (const [i, [name, gender]] of STUDENT_NAMES.entries()) {
     const regNo = `DEMO2026${String(i + 1).padStart(3, '0')}`;
     const email = `${regNo.toLowerCase()}@${slug}.test`;
+    const deptIndex = i % DEPARTMENTS.length;
     const existing = await prisma.studentProfile.findUnique({
       where: { institutionId_regNo: { institutionId, regNo } },
     });
-    if (existing) continue;
+    if (existing) {
+      // Students seeded before phone numbers and skill groups existed get them now.
+      if (existing.verificationStatus !== 'DRAFT' && existing.skillLanguages.length === 0) {
+        await prisma.studentProfile.update({
+          where: { id: existing.id },
+          data: { ...skillGroups(deptIndex), skills: deptIndex === 2 ? ['VLSI design'] : [] },
+        });
+        await prisma.user.update({
+          where: { id: existing.userId },
+          data: { phone: samplePhone(i + 1) },
+        });
+      }
+      continue;
+    }
 
-    const deptIndex = i % DEPARTMENTS.length;
     const department = departments[deptIndex]!;
     const status = statusFor(i);
     const draft = status === 'DRAFT';
@@ -126,7 +193,13 @@ async function seedStudents(institutionId: string, slug: string) {
 
     await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { institutionId, email, name, role: Role.STUDENT },
+        data: {
+          institutionId,
+          email,
+          name,
+          role: Role.STUDENT,
+          phone: draft ? null : samplePhone(i + 1),
+        },
       });
       await tx.studentAllowlist.create({
         data: {
@@ -152,7 +225,8 @@ async function seedStudents(institutionId: string, slug: string) {
           activeBacklogs: draft ? 0 : activeBacklogs,
           totalBacklogs: draft ? 0 : activeBacklogs + (i % 7 === 0 ? 1 : 0),
           gapYears: i % 11 === 4 ? 1 : 0,
-          skills: draft ? [] : [...DEPARTMENTS[deptIndex]!.skills],
+          ...(draft ? {} : skillGroups(deptIndex)),
+          skills: draft || deptIndex !== 2 ? [] : ['VLSI design'],
           linkedinUrl: i % 2 === 0 ? `https://www.linkedin.com/in/${regNo.toLowerCase()}` : null,
           githubUrl: i % 3 === 0 ? `https://github.com/${regNo.toLowerCase()}` : null,
           profileCompleted: !draft,
@@ -212,7 +286,8 @@ async function seedStudents(institutionId: string, slug: string) {
         data: {
           ...student,
           title: PROJECT_TITLES[i % PROJECT_TITLES.length]!,
-          description: 'Course project built with a small team.',
+          description:
+            'Built with a team of three as a course project.\nWrote the data layer and its tests.',
           techStack: [...DEPARTMENTS[deptIndex]!.skills].slice(0, 2),
           startDate: day('2025-08-01'),
           endDate: day('2025-11-30'),
@@ -225,9 +300,36 @@ async function seedStudents(institutionId: string, slug: string) {
             type: 'INTERNSHIP',
             title: 'Summer intern',
             organisation: 'Example Labs Pvt Ltd',
+            location: 'Bengaluru',
+            description:
+              'Built internal reporting screens used by the support team.\nCut a slow report from 40 s to 4 s.',
             startDate: day('2026-05-15'),
             endDate: day('2026-07-15'),
             technologies: [...DEPARTMENTS[deptIndex]!.skills].slice(1),
+          },
+        });
+      }
+      if (i % 3 === 0) {
+        await tx.activity.create({
+          data: {
+            ...student,
+            kind: 'POSITION_OF_RESPONSIBILITY',
+            title: 'Technical secretary',
+            organisation: 'Coding club',
+            description: 'Ran weekly practice contests for 120 members.',
+            startDate: day('2025-07-01'),
+            endDate: day('2026-06-30'),
+          },
+        });
+      }
+      if (i % 6 === 0) {
+        await tx.activity.create({
+          data: {
+            ...student,
+            kind: 'ACHIEVEMENT',
+            title: 'Finalist',
+            organisation: 'Sample inter-college hackathon',
+            startDate: day('2026-02-14'),
           },
         });
       }
@@ -547,11 +649,12 @@ async function main() {
     // Until the CSV import exists: a department and unclaimed allow-list rows to register with.
     const department = await prisma.department.upsert({
       where: { institutionId_code: { institutionId: institution.id, code: 'CSE' } },
-      update: {},
+      update: { degreeName: DEPARTMENTS[0].degreeName },
       create: {
         institutionId: institution.id,
         code: 'CSE',
         name: 'Computer Science and Engineering',
+        degreeName: DEPARTMENTS[0].degreeName,
       },
     });
     // The sample student signs in with an empty profile, as a newly registered student would.

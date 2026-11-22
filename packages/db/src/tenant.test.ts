@@ -188,6 +188,23 @@ describe('forTenant (database)', () => {
       remove: (id) => db.academicRecord.delete({ where: { id } }),
     })));
 
+  it('isolates activities', () =>
+    expectTenantIsolation((db) => ({
+      create: async () => {
+        const student = await createStudent(db);
+        return db.activity.create({
+          data: {
+            studentId: student.id,
+            kind: 'ACHIEVEMENT',
+            title: 'Hackathon winner',
+          } as Prisma.ActivityUncheckedCreateInput,
+        });
+      },
+      read: (id) => db.activity.findFirst({ where: { id } }),
+      update: (id) => db.activity.update({ where: { id }, data: { title: 'changed' } }),
+      remove: (id) => db.activity.delete({ where: { id } }),
+    })));
+
   it('hides soft-deleted student profiles', async () => {
     const id = await createTestTenant();
     try {

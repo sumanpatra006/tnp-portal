@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   academicRecordInputSchema,
+  activityInputSchema,
+  indianMobileSchema,
   attachDocumentSchema,
   updateProfileSchema,
   type AcademicLevel,
@@ -130,5 +132,37 @@ describe('attachDocumentSchema', () => {
     expect(attachDocumentSchema.safeParse({ storageKey: key, type: 'PROFILE_PHOTO' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('indianMobileSchema', () => {
+  it.each([
+    ['98765 43210', '+919876543210'],
+    ['+91 98765-43210', '+919876543210'],
+    ['09876543210', '+919876543210'],
+    ['6000000000', '+916000000000'],
+  ])('stores %s as %s', (input, stored) => {
+    expect(indianMobileSchema.parse(input)).toBe(stored);
+  });
+
+  it.each(['12345', '5876543210', '+1 98765 43210', 'phone'])('refuses %s', (input) => {
+    expect(indianMobileSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('activityInputSchema', () => {
+  it('needs only a kind and a title', () => {
+    expect(
+      activityInputSchema.safeParse({ kind: 'ACHIEVEMENT', title: 'Hackathon winner' }).success,
+    ).toBe(true);
+  });
+
+  it('refuses an end before the start and an unknown kind', () => {
+    const base = { kind: 'EXTRACURRICULAR', title: 'Debate club' };
+    expect(
+      activityInputSchema.safeParse({ ...base, startDate: '2025-06-01', endDate: '2025-01-01' })
+        .success,
+    ).toBe(false);
+    expect(activityInputSchema.safeParse({ ...base, kind: 'HOBBY' }).success).toBe(false);
   });
 });

@@ -10,7 +10,12 @@ import { STATUS_LABEL } from '../labels';
 import { AcademicsSection } from './academics-section';
 import { CompletenessRail } from './completeness-rail';
 import { DocumentsSection } from './documents-section';
-import { CertificationsSection, ExperienceSection, ProjectsSection } from './item-sections';
+import {
+  ActivitiesSection,
+  CertificationsSection,
+  ExperienceSection,
+  ProjectsSection,
+} from './item-sections';
 import { PersonalSection } from './personal-section';
 import { SaveIndicator } from './save-indicator';
 import { SkillsLinksSection } from './skills-links-section';
@@ -64,6 +69,7 @@ function Builder({ profile }: { profile: StudentProfileDto }) {
         <DocumentsSection profile={profile} />
         <ExperienceSection profile={profile} />
         <ProjectsSection profile={profile} />
+        <ActivitiesSection profile={profile} />
         <CertificationsSection profile={profile} />
         <SkillsLinksSection profile={profile} autosave={autosave} />
       </div>
