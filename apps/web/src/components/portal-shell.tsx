@@ -15,11 +15,20 @@ import type { AuthUser } from '@tnp/shared';
 import { LogOutIcon, ShieldCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { SECURITY_SETTINGS } from '@/features/auth/routes';
 import { send } from '@/lib/api';
 import { ImpersonationBanner } from './impersonation-banner';
 import { PORTAL_NAV, type Portal } from './portal-nav';
+
+/** Toasts load after the page, so screens pay nothing for them on first load. */
+function LazyToaster() {
+  const [Toaster, setToaster] = useState<ComponentType | null>(null);
+  useEffect(() => {
+    void import('@tnp/ui/components/toaster').then((m) => setToaster(() => m.Toaster));
+  }, []);
+  return Toaster ? <Toaster /> : null;
+}
 
 type PortalShellProps = {
   portal: Portal;
@@ -80,6 +89,7 @@ export function PortalShell({ portal, user, defaultCollapsed, children }: Portal
     >
       {user.impersonatedBy && <ImpersonationBanner user={user} />}
       {children}
+      <LazyToaster />
     </AppShell>
   );
 }

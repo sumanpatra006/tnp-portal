@@ -42,18 +42,18 @@ function consequence(o: MyOfferDto) {
 function Answer({ o }: { o: MyOfferDto }) {
   const answer = useAnswerOffer();
   const blocked = o.ifAccepted.blockedBy;
+  // This panel goes once the offer is answered, so the result is awaited, not called back.
   const ask = (kind: 'accept' | 'decline') =>
-    answer.mutate(
-      { id: o.id, answer: kind },
-      {
-        onSuccess: () =>
-          toast.success(
-            kind === 'accept'
-              ? `You accepted the offer from ${o.drive.company.name}.`
-              : 'Offer declined.',
-          ),
-      },
-    );
+    void answer
+      .mutateAsync({ id: o.id, answer: kind })
+      .then(() =>
+        toast.success(
+          kind === 'accept'
+            ? `You accepted the offer from ${o.drive.company.name}.`
+            : 'Offer declined.',
+        ),
+      )
+      .catch(() => undefined);
   return (
     <section
       aria-labelledby="answer-title"

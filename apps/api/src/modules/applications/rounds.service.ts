@@ -3,7 +3,9 @@ import {
   applicationTransition,
   nextRound,
   outcomeEvents,
+  type ApplicationEventName,
   type ApplicationStatus,
+  type RoundOutcome,
   type DriveApplicant,
   type DriveApplicantsDto,
   type DriveApplicationsQuery,
@@ -19,6 +21,9 @@ import type { StudentsService } from '../students/students.service.js';
 import { createApplicationsRepository } from './applications.repository.js';
 
 type Actor = { id: string; institutionId: string | null };
+
+const changed = () =>
+  new AppError('INVALID_TRANSITION', 409, 'An application changed meanwhile. Try again.');
 
 const OUTCOME_TEXT = { QUALIFIED: 'qualified', REJECTED: 'not selected', ABSENT: 'absent' };
 
@@ -49,27 +54,39 @@ export function createRoundsService(deps: {
     }
   };
 
-  /** Applies `events` in order, each guarded on the status it leaves. */
-  const advance = async (
+  /**
+   * Records the results and moves the applications on, in batches: applicants with the same
+   * status take the same steps, so each step is one guarded update and one history insert.
+   */
+  const apply = async (
     tx: TenantTx,
-    id: string,
-    status: ApplicationStatus,
-    events: ReturnType<typeof outcomeEvents> & object,
+    todo: { id: string; status: ApplicationStatus; events: ApplicationEventName[] }[],
+    result: { roundId: string; outcome: RoundOutcome; remarks: string | null },
     actorId: string,
     note: string,
   ) => {
-    let from = status;
-    for (const event of events) {
-      const to = applicationTransition(from, event);
-      if (!to) throw new AppError('INVALID_TRANSITION', 409, 'An application changed meanwhile.');
-      const moved = await repo(tx).transition(id, from, to, event, actorId, {}, note);
-      if (!moved)
-        throw new AppError('INVALID_TRANSITION', 409, 'An application changed meanwhile.');
-      from = to;
-    }
-    // A result that leaves the status as it was still goes in the history.
-    if (events.length === 0) {
-      await repo(tx).transition(id, status, status, 'ROUND_RESULT', actorId, {}, note);
+    await repo(tx).recordResults(
+      todo.map((t) => ({ ...result, applicationId: t.id, recordedById: actorId })),
+    );
+    const groups = new Map<ApplicationStatus, typeof todo>();
+    for (const t of todo) groups.set(t.status, [...(groups.get(t.status) ?? []), t]);
+    for (const [status, group] of groups) {
+      const ids = group.map((t) => t.id);
+      const events = group[0]?.events ?? [];
+      // A result that leaves the status as it was still goes in the history.
+      const steps = events.length === 0 ? [['ROUND_RESULT', status] as const] : [];
+      let from = status;
+      for (const event of events) {
+        const to = applicationTransition(from, event);
+        if (!to) throw changed();
+        if ((await repo(tx).transitionMany(ids, from, to, event, actorId, note)) !== ids.length) {
+          throw changed();
+        }
+        from = to;
+      }
+      for (const [event, same] of steps) {
+        await repo(tx).transitionMany(ids, same, same, event, actorId, note);
+      }
     }
   };
 
@@ -188,16 +205,7 @@ export function createRoundsService(deps: {
       const note = `${ctx.round.name}: ${OUTCOME_TEXT[outcome]}`;
       await db.$transaction(
         async (tx) => {
-          for (const t of todo) {
-            await repo(tx).recordResult({
-              roundId,
-              applicationId: t.id,
-              outcome,
-              remarks: remarks ?? null,
-              recordedById: actor.id,
-            });
-            await advance(tx, t.id, t.status, t.events, actor.id, note);
-          }
+          await apply(tx, todo, { roundId, outcome, remarks: remarks ?? null }, actor.id, note);
           if (todo.length > 0) {
             await repo(tx).audit(
               deps.audit.record({

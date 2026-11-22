@@ -95,13 +95,39 @@ export function createApplicationsRepository(db: TenantTx) {
         orderBy: [{ appliedAt: 'asc' }, { id: 'asc' }],
       }),
 
-    recordResult: (data: {
-      roundId: string;
-      applicationId: string;
-      outcome: RoundOutcome;
-      remarks: string | null;
-      recordedById: string;
-    }) => db.roundResult.create({ data: owned(data) }),
+    recordResults: (
+      rows: {
+        roundId: string;
+        applicationId: string;
+        outcome: RoundOutcome;
+        remarks: string | null;
+        recordedById: string;
+      }[],
+    ) => db.roundResult.createMany({ data: rows.map(owned) }),
+
+    /**
+     * Moves many applications from `from` to `to` with a history row each; the number moved,
+     * which is less than `ids.length` when some were no longer in `from`.
+     */
+    async transitionMany(
+      ids: string[],
+      from: ApplicationStatus,
+      to: ApplicationStatus,
+      event: string,
+      actorId: string,
+      note: string,
+    ) {
+      const { count } = await db.application.updateMany({
+        where: { id: { in: ids }, status: from },
+        data: { status: to },
+      });
+      await db.applicationEvent.createMany({
+        data: ids.map((applicationId) =>
+          owned({ applicationId, event, fromStatus: from, toStatus: to, actorId, note }),
+        ),
+      });
+      return count;
+    },
 
     audit: (row: Prisma.AuditLogUncheckedCreateInput) => db.auditLog.create({ data: row }),
 

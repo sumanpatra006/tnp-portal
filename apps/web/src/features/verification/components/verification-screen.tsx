@@ -1,11 +1,15 @@
 'use client';
 
+import { Skeleton } from '@tnp/ui';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ProfilesTab } from './profiles-tab';
 
+// The queue (table, filters) loads right after the page shell, keeping first load light.
+const ProfilesTab = dynamic(() => import('./profiles-tab').then((m) => m.ProfilesTab), {
+  loading: () => <Skeleton className="h-96 w-full" />,
+});
 // Loaded when used: the second tab and the shortcut help dialog.
 const ChangeRequestsTab = dynamic(() =>
   import('./change-requests-tab').then((m) => m.ChangeRequestsTab),

@@ -104,10 +104,12 @@ function Withdraw({ a }: { a: MyApplicationDto }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Keep my application</AlertDialogCancel>
             <AlertDialogAction
+              // The card loses this button once withdrawn, so the result is awaited.
               onClick={() =>
-                withdraw.mutate(a.id, {
-                  onSuccess: () => toast.success(`Withdrew from ${a.drive.title}.`),
-                })
+                void withdraw
+                  .mutateAsync(a.id)
+                  .then(() => toast.success(`Withdrew from ${a.drive.title}.`))
+                  .catch(() => undefined)
               }
             >
               Withdraw

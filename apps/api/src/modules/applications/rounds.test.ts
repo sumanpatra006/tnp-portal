@@ -299,3 +299,19 @@ describe('access', () => {
     expect(await statusOf(d.applications[0]?.id ?? '')).toBe('APPLIED');
   });
 });
+
+describe('bulk speed', () => {
+  it('records one outcome for 200 applicants in under 2 s', async () => {
+    const { browser } = await staff(collegeB);
+    const d = await drive(collegeB, ['Coding test', 'Interview'], 200);
+    const started = performance.now();
+    const res = await browser.send('post', `/api/v1/rounds/${d.rounds[0]}/results`, {
+      applicationIds: d.applications.map((a) => a.id),
+      outcome: 'QUALIFIED',
+    });
+    const ms = performance.now() - started;
+    expect(result(res).recorded).toHaveLength(200);
+    expect(ms).toBeLessThan(2000);
+    expect(await statusOf(d.applications[199]?.id ?? '')).toBe('SHORTLISTED');
+  }, 120_000);
+});
