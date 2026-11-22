@@ -60,6 +60,7 @@ model Institution {
   activities         Activity[]
   certifications     Certification[]
   changeRequests     ChangeRequest[]
+  resumeFiles        ResumeFile[]
   uploads            Upload[]
   verificationEvents VerificationEvent[]
   companies          Company[]
@@ -311,6 +312,7 @@ model StudentProfile {
   activities         Activity[]
   certifications     Certification[]
   changeRequests     ChangeRequest[]
+  resumeFiles        ResumeFile[]
   verificationEvents VerificationEvent[]
 
   @@unique([institutionId, regNo])
@@ -889,4 +891,32 @@ model DriveEvent {
   @@index([driveId, createdAt])
   @@index([institutionId])
   @@map("drive_events")
+}
+
+enum ResumeStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+/// A student's resume PDF for one version of their data. Same data, same file: it is reused.
+model ResumeFile {
+  id            String         @id @default(cuid())
+  institutionId String
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  /// SHA-256 of the resume data and template version.
+  dataHash      String
+  /// The ResumeData the worker renders.
+  data          Json
+  status        ResumeStatus   @default(PENDING)
+  storageKey    String?
+  renderMs      Int?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([studentId, dataHash])
+  @@index([institutionId])
+  @@map("resume_files")
 }

@@ -4,6 +4,7 @@ import {
   type DriveJobPayload,
   type FileJobPayload,
   type ImportJobPayload,
+  type ResumeJobPayload,
 } from '@tnp/shared';
 import { Queue } from 'bullmq';
 
@@ -14,6 +15,7 @@ export type JobQueue<P> = {
 export type ImportQueue = JobQueue<ImportJobPayload>;
 export type BillingQueue = JobQueue<BillingJobPayload>;
 export type FileQueue = JobQueue<FileJobPayload>;
+export type ResumeQueue = JobQueue<ResumeJobPayload>;
 export type DriveQueue = {
   /** Runs `delayMs` from now; a second add with the same `jobId` is ignored. */
   add: (name: string, payload: DriveJobPayload, jobId: string, delayMs: number) => Promise<void>;
@@ -52,11 +54,20 @@ export function createQueues(redisUrl: string) {
   const billing = open<BillingJobPayload>(QUEUES.billing);
   const files = open<FileJobPayload>(QUEUES.pdf);
   const drives = open<DriveJobPayload>(QUEUES.drive);
+  const resumes = open<ResumeJobPayload>(QUEUES.pdf);
   return {
     importQueue: imports.jobs,
     billingQueue: billing.jobs,
     fileQueue: files.jobs,
     driveQueue: drives.jobs,
-    close: () => Promise.all([imports.close(), billing.close(), files.close(), drives.close()]),
+    resumeQueue: resumes.jobs,
+    close: () =>
+      Promise.all([
+        imports.close(),
+        billing.close(),
+        files.close(),
+        drives.close(),
+        resumes.close(),
+      ]),
   };
 }

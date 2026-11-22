@@ -1,0 +1,32 @@
+AARAV MEHTA
++91 90000 00001 | demo2026001@demo-college.test | linkedin.com/in/demo2026001 | github.com/demo2026001
+EDUCATION
+Demo College of Engineering Expected 2027
+B.Tech in Computer Science and Engineering CGPA: 8.42 / 10
+Class XII, State Board 2023
+88.00%
+Class X, CBSE 2021
+91.40%
+EXPERIENCE
+Summer intern May 2026 – Jul 2026
+Example Labs Pvt Ltd Bengaluru
+• Built internal reporting screens used by the support team.
+• Cut a slow report from 40 s to 4 s.
+PROJECTS
+Campus bus tracker | Java, SQL Aug 2025 – Nov 2025
+• Built with a team of three as a course project.
+• Wrote the data layer and its tests.
+LEADERSHIP AND ACTIVITIES
+Finalist Feb 2026
+Sample inter-college hackathon
+Technical secretary Jul 2025 – Jun 2026
+Coding club
+• Ran weekly practice contests for 120 members.
+CERTIFICATIONS
+Foundations course Mar 2026
+Example Academy
+TECHNICAL SKILLS
+Languages: Java, Python, SQL
+Frameworks: React, Spring Boot
+Developer Tools: Git, Docker
+Libraries: pandas

@@ -5,6 +5,7 @@ import {
   requiresTwoFactor,
   type BillingJobPayload,
   type DriveJobPayload,
+  type ResumeJobPayload,
   type FileJobPayload,
   type ImportJobPayload,
 } from '@tnp/shared';
@@ -47,6 +48,7 @@ export function createTestApp() {
   const queued: { name: string; payload: ImportJobPayload; jobId: string }[] = [];
   const billingJobs: { name: string; payload: BillingJobPayload; jobId: string }[] = [];
   const fileJobs: { name: string; payload: FileJobPayload; jobId: string }[] = [];
+  const resumeJobs: { name: string; payload: ResumeJobPayload; jobId: string }[] = [];
   const driveJobs: { name: string; payload: DriveJobPayload; jobId: string; delayMs: number }[] =
     [];
   /** Razorpay subscriptions created by checkout, instead of calling Razorpay. */
@@ -96,6 +98,12 @@ export function createTestApp() {
           return Promise.resolve();
         },
       },
+      resumeQueue: {
+        add: (name, payload, jobId) => {
+          if (!resumeJobs.some((j) => j.jobId === jobId)) resumeJobs.push({ name, payload, jobId });
+          return Promise.resolve();
+        },
+      },
       driveQueue: {
         add: (name, payload, jobId, delayMs) => {
           if (!driveJobs.some((j) => j.jobId === jobId))
@@ -142,6 +150,7 @@ export function createTestApp() {
     billingJobs,
     fileJobs,
     driveJobs,
+    resumeJobs,
     razorpaySubscriptions,
   };
 }

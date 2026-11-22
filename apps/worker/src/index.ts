@@ -6,7 +6,7 @@ import { loadEnv } from './env.js';
 import { createMailer } from './mailer.js';
 import { createBillingProcessor } from './processors/billing.js';
 import { createDriveProcessor } from './processors/drive.js';
-import { createFileProcessor } from './processors/files.js';
+import { createPdfProcessor } from './processors/pdf.js';
 import { createImportProcessor } from './processors/import.js';
 import { createStorage } from './storage.js';
 import {
@@ -55,7 +55,7 @@ const mailer = createMailer(env.SMTP_URL, env.MAIL_FROM, logger);
 const workers = [
   new Worker(QUEUES.system, createSystemProcessor(logger), { connection }),
   new Worker(QUEUES.import, createImportProcessor({ storage, logger }), { connection }),
-  new Worker(QUEUES.pdf, createFileProcessor({ storage, logger }), { connection }),
+  new Worker(QUEUES.pdf, createPdfProcessor({ storage, logger }), { connection }),
   new Worker(QUEUES.drive, createDriveProcessor({ logger }), { connection }),
   new Worker(
     QUEUES.billing,

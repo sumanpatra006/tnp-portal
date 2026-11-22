@@ -18,7 +18,10 @@
     ".": "./src/index.ts",
     "./styles/tokens.css": "./src/styles/tokens.css",
     "./components/*": "./src/components/*.tsx",
-    "./lib/*": "./src/lib/*.ts"
+    "./lib/*": "./src/lib/*.ts",
+    "./resume": "./src/resume/index.tsx",
+    "./resume/fonts/*": "./src/resume/fonts/*",
+    "./package.json": "./package.json"
   },
   "peerDependencies": {
     "react": "^19",
@@ -28,6 +31,7 @@
     "*.css"
   ],
   "dependencies": {
+    "@react-pdf/renderer": "^4.3.0",
     "@tanstack/react-table": "^9.3.1",
     "@tnp/shared": "workspace:^",
     "class-variance-authority": "^0.7.1",

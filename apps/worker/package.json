@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
-    "build": "tsup src/index.ts --format esm --target node22 --clean",
+    "build": "tsup",
     "start": "node --env-file-if-exists=.env dist/index.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -15,6 +15,7 @@
     "@tnp/config": "workspace:*",
     "@types/node": "^22",
     "@types/nodemailer": "^8",
+    "pdfjs-dist": "^4",
     "pino-pretty": "^13",
     "tsup": "^8",
     "tsx": "^4",
@@ -22,13 +23,16 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3",
+    "@react-pdf/renderer": "^4.3.0",
     "@tnp/db": "workspace:^",
     "@tnp/shared": "workspace:^",
+    "@tnp/ui": "workspace:^",
     "bullmq": "^5",
     "csv-parse": "^6",
     "ioredis": "^5",
     "nodemailer": "^10",
     "pino": "^9",
+    "react": "^19.3.1",
     "sharp": "^0.35.5",
     "zod": "^4"
   }

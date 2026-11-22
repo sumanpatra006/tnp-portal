@@ -137,4 +137,12 @@ test('a student completes and submits their profile on a phone', async ({ page, 
   await submit.click();
   await expect(page.getByText('Waiting for verification')).toBeVisible({ timeout: 15_000 });
   await expect(submit).toBeHidden();
+
+  // The resume is made from the profile by the worker.
+  await page.goto('/student/resume');
+  await expect(page.getByRole('link', { name: 'Open your resume' })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible();
+  await expect(page.getByText(/Not on your resume yet: Experience/)).toBeVisible();
 });
