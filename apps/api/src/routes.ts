@@ -11,7 +11,7 @@ import type {
 import type { Razorpay } from './config/razorpay.js';
 import type { Storage } from './config/storage.js';
 import { createFilesModule } from './modules/files/index.js';
-import { createImportsModule } from './modules/imports/index.js';
+import { createImportsModule, upload } from './modules/imports/index.js';
 import type { Turnstile } from './config/turnstile.js';
 import type { SendCommand } from './middleware/rateLimit.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
@@ -59,7 +59,8 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/auth', auth.router);
   router.use('/users', createUsersModule({ ...auth, audit }).router);
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);
-  router.use('/imports', createImportsModule({ ...deps, ...auth, audit }).router);
+  const imports = createImportsModule({ ...deps, ...auth, audit });
+  router.use('/imports', imports.router);
   const files = createFilesModule({ ...deps, ...auth });
   router.use('/files', files.router);
   router.use('/public/leads', createLeadsModule(deps).router);
@@ -110,8 +111,12 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
     drives: drives.service,
     settings: institutions.settings,
     resume: resume.service,
+    audit,
+    imports: imports.service,
+    upload,
   });
   router.use('/me/applications', applications.router);
+  router.use(applications.staffRouter);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   return { api: router, webhooks: billing.webhooks };

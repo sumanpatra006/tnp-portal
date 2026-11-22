@@ -71,6 +71,7 @@ model Institution {
   driveEvents        DriveEvent[]
   applications       Application[]
   applicationEvents  ApplicationEvent[]
+  roundResults       RoundResult[]
   resumeSnapshots    ResumeSnapshot[]
 
   @@map("institutions")
@@ -616,6 +617,7 @@ model PlacementPolicy {
 
 enum ImportType {
   STUDENT_ALLOWLIST
+  ROUND_RESULTS
 }
 
 enum ImportStatus {
@@ -642,6 +644,9 @@ model ImportJob {
   errorReportKey String?
   /// The first 50 errors: [{ row, field, message }].
   errorPreview   Json?
+  /// The round a ROUND_RESULTS import records.
+  roundId        String?
+  round          Round?       @relation(fields: [roundId], references: [id], onDelete: Restrict)
   createdById    String
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -876,6 +881,9 @@ model Round {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
+  results RoundResult[]
+  imports ImportJob[]
+
   @@unique([driveId, sequence])
   @@index([institutionId])
   @@map("rounds")
@@ -958,6 +966,7 @@ model Application {
 
   events   ApplicationEvent[]
   snapshot ResumeSnapshot?
+  results  RoundResult[]
 
   @@unique([studentId, jobProfileId])
   @@index([institutionId, status])
@@ -1003,4 +1012,30 @@ model ResumeSnapshot {
   @@index([institutionId])
   @@index([resumeFileId])
   @@map("resume_snapshots")
+}
+
+enum RoundOutcome {
+  QUALIFIED
+  REJECTED
+  ABSENT
+}
+
+/// One applicant's outcome in one round; recorded once.
+model RoundResult {
+  id            String       @id @default(cuid())
+  institutionId String
+  institution   Institution  @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  roundId       String
+  round         Round        @relation(fields: [roundId], references: [id], onDelete: Restrict)
+  applicationId String
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  outcome       RoundOutcome
+  remarks       String?
+  recordedById  String
+  recordedAt    DateTime     @default(now())
+
+  @@unique([roundId, applicationId])
+  @@index([applicationId])
+  @@index([institutionId])
+  @@map("round_results")
 }

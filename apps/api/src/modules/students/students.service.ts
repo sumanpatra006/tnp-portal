@@ -171,6 +171,23 @@ export function createStudentsService(deps: {
     eligibilityPool: async (db: Db) =>
       (await repo(db).verifiedForEligibility()).map(forEligibility),
 
+    /** Who each student is, for staff lists: name, reg no, department code and CGPA. */
+    async summaries(db: Db, ids: string[]) {
+      const rows = await repo(db).summaries([...new Set(ids)]);
+      return new Map(
+        rows.map((r) => [
+          r.id,
+          {
+            id: r.id,
+            name: r.user.name,
+            regNo: r.regNo,
+            departmentCode: r.department.code,
+            cgpa: r.cgpa === null ? null : r.cgpa.toNumber(),
+          },
+        ]),
+      );
+    },
+
     /** The signed-in student as drive eligibility sees them; null without a profile. */
     async eligibilityOf(db: Db, userId: string) {
       const row = await repo(db).eligibilityByUser(userId);

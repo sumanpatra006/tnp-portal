@@ -12,6 +12,7 @@ import type { Job } from 'bullmq';
 import { parse } from 'csv-parse/sync';
 import type { Logger } from 'pino';
 import type { Storage } from '../storage.js';
+import { confirmRoundResults, validateRoundResults } from './round-results.js';
 
 type Checked = {
   total: number;
@@ -26,7 +27,7 @@ const csvCell = (raw: string) => {
   const value = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 };
-const csvLine = (cells: string[]) => cells.map(csvCell).join(',');
+export const csvLine = (cells: string[]) => cells.map(csvCell).join(',');
 
 /** Reads the uploaded list and checks every row; nothing is written. */
 async function checkFile(db: TenantPrisma, file: Buffer, now: Date): Promise<Checked> {
@@ -160,6 +161,7 @@ export function createImportProcessor(deps: {
   async function validate(db: TenantPrisma, id: string) {
     const job = await db.importJob.findFirst({ where: { id } });
     if (!job || (job.status !== 'UPLOADED' && job.status !== 'VALIDATING')) return;
+    if (job.type === 'ROUND_RESULTS') return validateRoundResults(db, job, deps.storage);
     await db.importJob.update({ where: { id }, data: { status: 'VALIDATING' } });
 
     const checked = await checkFile(db, await deps.storage.get(job.fileKey), now());
@@ -186,6 +188,7 @@ export function createImportProcessor(deps: {
   async function confirm(db: TenantPrisma, institutionId: string, id: string) {
     const job = await db.importJob.findFirst({ where: { id } });
     if (job?.status !== 'IMPORTING') return;
+    if (job.type === 'ROUND_RESULTS') return confirmRoundResults(db, job, deps.storage);
 
     // Checked again: departments or the list may have changed since the preview.
     const { valid } = await checkFile(db, await deps.storage.get(job.fileKey), now());

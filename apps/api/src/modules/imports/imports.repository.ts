@@ -2,16 +2,21 @@ import type { Prisma, TenantPrisma } from '@tnp/db';
 
 type AuditRow = Prisma.AuditLogUncheckedCreateInput;
 
+/** Which imports a route may see: student lists, or one round's results. */
+export type ImportScope =
+  { type: 'STUDENT_ALLOWLIST' } | { type: 'ROUND_RESULTS'; roundId: string };
+
 /** Every query goes through the request's tenant client, so it only sees this institution. */
 export function createImportsRepository(db: TenantPrisma) {
   return {
     // institutionId is stamped by the tenant client.
-    create: (data: { fileKey: string; createdById: string }) =>
+    create: (data: { fileKey: string; createdById: string }, scope: ImportScope) =>
       db.importJob.create({
-        data: { ...data, type: 'STUDENT_ALLOWLIST' } as Prisma.ImportJobUncheckedCreateInput,
+        data: { ...data, ...scope } as Prisma.ImportJobUncheckedCreateInput,
       }),
 
-    findById: (id: string) => db.importJob.findFirst({ where: { id } }),
+    findById: (id: string, scope: ImportScope) =>
+      db.importJob.findFirst({ where: { id, ...scope } }),
 
     /** Moves a previewed import to IMPORTING, once. False when it was not PREVIEW_READY. */
     startImport: (id: string, audit: AuditRow) =>

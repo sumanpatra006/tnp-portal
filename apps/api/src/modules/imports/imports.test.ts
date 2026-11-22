@@ -137,18 +137,19 @@ describe('student-list imports', () => {
   });
 
   it('keeps the repository tenant-scoped', async () => {
+    const STUDENTS = { type: 'STUDENT_ALLOWLIST' } as const;
     await expectTenantIsolation((db) => {
       const repo = createImportsRepository(db);
       return {
-        create: () => repo.create({ fileKey: 'k.csv', createdById: 'u' }),
-        read: (id) => repo.findById(id),
+        create: () => repo.create({ fileKey: 'k.csv', createdById: 'u' }, STUDENTS),
+        read: (id) => repo.findById(id, STUDENTS),
       };
     });
     // The tenant client stamps institutionId on create.
-    const job = await createImportsRepository(forTenant(collegeA.id)).create({
-      fileKey: 'k.csv',
-      createdById: 'u',
-    });
+    const job = await createImportsRepository(forTenant(collegeA.id)).create(
+      { fileKey: 'k.csv', createdById: 'u' },
+      STUDENTS,
+    );
     expect(job.institutionId).toBe(collegeA.id);
   });
 });

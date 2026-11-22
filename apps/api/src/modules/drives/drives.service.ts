@@ -192,6 +192,24 @@ export function createDrivesService(deps: {
       };
     },
 
+    /** A drive's status and rounds in order; null when there is no such drive here. */
+    driveRounds: (db: TenantPrisma, driveId: string) => repo(db).driveWithRounds(driveId),
+
+    /** The round, its drive's status and all of that drive's rounds; null if there is none. */
+    async roundContext(db: TenantPrisma, roundId: string) {
+      const found = await repo(db).roundDrive(roundId);
+      const drive = found && (await repo(db).driveWithRounds(found.driveId));
+      const round = drive?.rounds.find((r) => r.id === roundId);
+      if (!drive || !round) return null;
+      return {
+        round,
+        first: round.sequence === drive.rounds[0]?.sequence,
+        driveId: drive.id,
+        driveStatus: drive.status,
+        rounds: drive.rounds,
+      };
+    },
+
     /** Checked inside the caller's transaction, so registration cannot close in between. */
     isOpenForApplications: (tx: TenantTx, driveId: string) =>
       isOpenForApplications(tx, driveId, now()),

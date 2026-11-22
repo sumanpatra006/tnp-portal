@@ -78,7 +78,7 @@ const parseFile = multer({
 }).single('file');
 
 /** Multer's own errors (too large, unexpected field) become a 400 FILE_INVALID. */
-const upload: RequestHandler = (req, res, next) => {
+export const upload: RequestHandler = (req, res, next) => {
   parseFile(req, res, (err: unknown) => {
     if (err instanceof multer.MulterError) {
       const tooLarge = err.code === 'LIMIT_FILE_SIZE';

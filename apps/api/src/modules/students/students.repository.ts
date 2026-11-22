@@ -67,6 +67,19 @@ export function createStudentsRepository(db: TenantPrisma) {
         select: eligibilitySelect,
       }),
 
+    /** Name, registration number, department and CGPA for each student id. */
+    summaries: (ids: string[]) =>
+      db.studentProfile.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          regNo: true,
+          cgpa: true,
+          user: { select: { name: true } },
+          department: { select: { code: true } },
+        },
+      }),
+
     /** One student's eligibility fields, by their user id. */
     eligibilityByUser: (userId: string) =>
       db.studentProfile.findFirst({ where: { userId }, select: eligibilitySelect }),

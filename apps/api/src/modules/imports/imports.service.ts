@@ -6,7 +6,10 @@ import type { Storage } from '../../config/storage.js';
 import { AppError } from '../../utils/AppError.js';
 import type { AuditService } from '../audit/index.js';
 import { toImportJobDto } from './imports.dto.js';
-import { createImportsRepository } from './imports.repository.js';
+import { createImportsRepository, type ImportScope } from './imports.repository.js';
+
+export type { ImportScope } from './imports.repository.js';
+const STUDENTS: ImportScope = { type: 'STUDENT_ALLOWLIST' };
 
 type Actor = { id: string; institutionId: string | null };
 export type UploadedFile = { originalname: string; mimetype: string; buffer: Buffer };
@@ -27,27 +30,41 @@ export function createImportsService(deps: {
   queue: ImportQueue;
   audit: Pick<AuditService, 'record'>;
 }) {
-  const find = async (db: TenantPrisma, id: string) => {
-    const job = await createImportsRepository(db).findById(id);
+  const find = async (db: TenantPrisma, id: string, scope: ImportScope) => {
+    const job = await createImportsRepository(db).findById(id, scope);
     if (!job) throw notFound();
     return job;
   };
 
   return {
     /** Stores the CSV and queues its validation; the preview is ready when the worker is done. */
-    async upload(db: TenantPrisma, actor: Actor, file: UploadedFile | undefined) {
+    async upload(
+      db: TenantPrisma,
+      actor: Actor,
+      file: UploadedFile | undefined,
+      scope: ImportScope = STUDENTS,
+    ) {
       if (!file) throw new AppError('FILE_INVALID', 400, 'Choose a CSV file to upload.');
       const isCsv =
         file.originalname.toLowerCase().endsWith('.csv') && CSV_TYPES.has(file.mimetype);
       // A NUL byte never appears in text, so this turns away spreadsheets and other binaries.
       if (!isCsv || file.buffer.includes(0)) {
-        throw new AppError('FILE_INVALID', 400, 'Upload the student list as a .csv file.');
+        throw new AppError(
+          'FILE_INVALID',
+          400,
+          scope.type === 'STUDENT_ALLOWLIST'
+            ? 'Upload the student list as a .csv file.'
+            : 'Upload the results as a .csv file.',
+        );
       }
       if (!actor.institutionId) throw notFound();
 
       const fileKey = `institutions/${actor.institutionId}/imports/${randomUUID()}.csv`;
       await deps.storage.put(fileKey, file.buffer, 'text/csv');
-      const job = await createImportsRepository(db).create({ fileKey, createdById: actor.id });
+      const job = await createImportsRepository(db).create(
+        { fileKey, createdById: actor.id },
+        scope,
+      );
       await deps.queue.add(
         IMPORT_JOB_NAMES.validate,
         { importJobId: job.id, institutionId: actor.institutionId },
@@ -56,14 +73,15 @@ export function createImportsService(deps: {
       return toImportJobDto(job);
     },
 
-    get: async (db: TenantPrisma, id: string) => toImportJobDto(await find(db, id)),
+    get: async (db: TenantPrisma, id: string, scope: ImportScope = STUDENTS) =>
+      toImportJobDto(await find(db, id, scope)),
 
     /**
      * Queues the import of the valid rows. Confirming again, or while it runs, changes nothing:
      * only the first confirm moves the job on, and the queue job id is fixed per import.
      */
-    async confirm(db: TenantPrisma, actor: Actor, id: string) {
-      const job = await find(db, id);
+    async confirm(db: TenantPrisma, actor: Actor, id: string, scope: ImportScope = STUDENTS) {
+      const job = await find(db, id, scope);
       if (job.status === 'IMPORTING' || job.status === 'DONE') return toImportJobDto(job);
       if (job.status !== 'PREVIEW_READY' || !actor.institutionId) {
         throw new AppError('CONFLICT', 409, 'This import is not ready to confirm.');
@@ -83,11 +101,11 @@ export function createImportsService(deps: {
           `import-confirm-${id}`,
         );
       }
-      return toImportJobDto(await find(db, id));
+      return toImportJobDto(await find(db, id, scope));
     },
 
-    async errorReportUrl(db: TenantPrisma, id: string) {
-      const job = await find(db, id);
+    async errorReportUrl(db: TenantPrisma, id: string, scope: ImportScope = STUDENTS) {
+      const job = await find(db, id, scope);
       if (!job.errorReportKey) throw notFound();
       return deps.storage.downloadUrl(job.errorReportKey, `import-errors-${id}.csv`);
     },

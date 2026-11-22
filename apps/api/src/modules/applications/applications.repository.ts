@@ -1,4 +1,4 @@
-import type { ApplicationStatus, Prisma } from '@tnp/db';
+import type { ApplicationStatus, Prisma, RoundOutcome } from '@tnp/db';
 import type { MyApplicationsQuery } from '@tnp/shared';
 import type { TenantTx } from '../../utils/db.js';
 
@@ -48,6 +48,7 @@ export function createApplicationsRepository(db: TenantTx) {
       event: string,
       actorId: string | null,
       extra: Prisma.ApplicationUncheckedUpdateManyInput = {},
+      note: string | null = null,
     ) => {
       const { count } = await db.application.updateMany({
         where: { id, status: from },
@@ -55,12 +56,30 @@ export function createApplicationsRepository(db: TenantTx) {
       });
       if (count === 0) return false;
       await db.applicationEvent.create({
-        data: owned({ applicationId: id, event, fromStatus: from, toStatus: to, actorId }),
+        data: owned({ applicationId: id, event, fromStatus: from, toStatus: to, actorId, note }),
       });
       return true;
     },
 
     withEvents: (id: string) => db.application.findFirst({ where: { id }, include: withEvents }),
+
+    /** A drive's applications (all, or the given ids) with their round results. */
+    forDrive: (driveId: string, ids?: string[]) =>
+      db.application.findMany({
+        where: { driveId, ...(ids ? { id: { in: ids } } : {}) },
+        include: { results: { select: { roundId: true, outcome: true, remarks: true } } },
+        orderBy: [{ appliedAt: 'asc' }, { id: 'asc' }],
+      }),
+
+    recordResult: (data: {
+      roundId: string;
+      applicationId: string;
+      outcome: RoundOutcome;
+      remarks: string | null;
+      recordedById: string;
+    }) => db.roundResult.create({ data: owned(data) }),
+
+    audit: (row: Prisma.AuditLogUncheckedCreateInput) => db.auditLog.create({ data: row }),
 
     listForStudent: (studentId: string, { status, cursor, limit }: MyApplicationsQuery) =>
       db.application.findMany({

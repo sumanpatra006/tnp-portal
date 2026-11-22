@@ -6,6 +6,9 @@ import { createImportsController } from './imports.controller.js';
 import { importsRoutes } from './imports.routes.js';
 import { createImportsService } from './imports.service.js';
 
+export type { ImportsService, ImportScope, UploadedFile } from './imports.service.js';
+export { upload } from './imports.routes.js';
+
 export function createImportsModule(deps: {
   authenticate: RequestHandler;
   storage: Storage;
@@ -13,5 +16,5 @@ export function createImportsModule(deps: {
   audit: AuditService;
 }) {
   const service = createImportsService({ ...deps, queue: deps.importQueue });
-  return { router: importsRoutes(createImportsController(service), deps.authenticate) };
+  return { router: importsRoutes(createImportsController(service), deps.authenticate), service };
 }

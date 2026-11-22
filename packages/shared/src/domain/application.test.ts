@@ -8,6 +8,7 @@ describe('applicationTransition', () => {
     ['APPLIED', 'SHORTLIST', 'SHORTLISTED'],
     ['APPLIED', 'REJECT', 'REJECTED'],
     ['SHORTLISTED', 'START_ROUNDS', 'IN_ROUNDS'],
+    ['SHORTLISTED', 'REJECT', 'REJECTED'],
     ['IN_ROUNDS', 'SELECT', 'SELECTED'],
     ['IN_ROUNDS', 'REJECT', 'REJECTED'],
   ] as const;

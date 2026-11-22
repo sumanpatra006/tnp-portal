@@ -92,6 +92,27 @@ export function createDrivesRepository(db: TenantPrisma) {
         },
       }),
 
+    /** A drive's status and its rounds in order. */
+    driveWithRounds: (id: string) =>
+      db.drive.findFirst({
+        where: { id },
+        select: {
+          id: true,
+          status: true,
+          rounds: {
+            orderBy: { sequence: 'asc' },
+            select: { id: true, sequence: true, name: true, isFinal: true },
+          },
+        },
+      }),
+
+    /** The drive a round belongs to. */
+    roundDrive: (roundId: string) =>
+      db.round.findFirst({
+        where: { id: roundId, drive: { deletedAt: null } },
+        select: { driveId: true },
+      }),
+
     /** Roles with their drive and company, for listing applications. */
     jobProfileSummaries: (ids: string[]) =>
       db.jobProfile.findMany({
