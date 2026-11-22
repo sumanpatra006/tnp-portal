@@ -17,7 +17,11 @@ import type { FilesService } from '../files/files.service.js';
 import type { SettingsService } from '../institutions/settings.service.js';
 import type { VerificationService } from '../verification/verification.service.js';
 import { fromDay, toProfile } from './students.dto.js';
-import { createStudentsRepository, type FullProfile } from './students.repository.js';
+import {
+  createStudentsRepository,
+  type EligibilityRow,
+  type FullProfile,
+} from './students.repository.js';
 
 type Actor = { id: string; role: Role; institutionId: string | null };
 type Db = TenantPrisma;
@@ -78,6 +82,22 @@ const academicData = (i: AcademicRecordInput) => ({
 });
 
 /** A student's own profile. Every method works on the signed-in student's profile only. */
+const forEligibility = (r: EligibilityRow) => ({
+  id: r.id,
+  placementStatus: r.placementStatus,
+  verified: r.verificationStatus === 'VERIFIED',
+  profile: {
+    departmentId: r.departmentId,
+    graduationYear: r.graduationYear,
+    gender: r.gender,
+    cgpa: r.cgpa?.toString() ?? null,
+    activeBacklogs: r.activeBacklogs,
+    totalBacklogs: r.totalBacklogs,
+    gapYears: r.gapYears,
+    ...schoolPercentages(r.academics.map((a) => ({ ...a, score: a.score.toString() }))),
+  } satisfies EligibilityProfile,
+});
+
 export function createStudentsService(deps: {
   files: Pick<FilesService, 'ownReadyUpload'>;
   settings: Pick<SettingsService, 'institution'>;
@@ -137,22 +157,13 @@ export function createStudentsService(deps: {
     get: fresh,
 
     /** Verified students as drive eligibility sees them. */
-    async eligibilityPool(db: Db) {
-      const rows = await repo(db).verifiedForEligibility();
-      return rows.map((r) => ({
-        id: r.id,
-        placementStatus: r.placementStatus,
-        profile: {
-          departmentId: r.departmentId,
-          graduationYear: r.graduationYear,
-          gender: r.gender,
-          cgpa: r.cgpa?.toString() ?? null,
-          activeBacklogs: r.activeBacklogs,
-          totalBacklogs: r.totalBacklogs,
-          gapYears: r.gapYears,
-          ...schoolPercentages(r.academics.map((a) => ({ ...a, score: a.score.toString() }))),
-        } satisfies EligibilityProfile,
-      }));
+    eligibilityPool: async (db: Db) =>
+      (await repo(db).verifiedForEligibility()).map(forEligibility),
+
+    /** The signed-in student as drive eligibility sees them; null without a profile. */
+    async eligibilityOf(db: Db, userId: string) {
+      const row = await repo(db).eligibilityByUser(userId);
+      return row ? forEligibility(row) : null;
     },
 
     /** Staff view of any student of the college. */

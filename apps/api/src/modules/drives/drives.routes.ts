@@ -7,6 +7,9 @@ import {
   driveQuery,
   driveSchema,
   eligibleCountSchema,
+  studentDriveListItemSchema,
+  studentDriveQuery,
+  studentDriveSchema,
   updateDriveSchema,
   type DriveEventName,
 } from '@tnp/shared';
@@ -113,6 +116,44 @@ const paths: Parameters<typeof registry.registerPath>[0][] = [
   })),
 ];
 for (const p of paths) registry.registerPath({ ...p, tags: ['drives'], security });
+
+registry.registerPath({
+  method: 'get',
+  path: '/me/drives',
+  tags: ['drives'],
+  security,
+  summary: 'Drives open or announced, each with whether the student may apply and why not',
+  request: { query: studentDriveQuery },
+  responses: {
+    200: {
+      description: 'Page',
+      ...json(
+        z.object({ data: z.array(studentDriveListItemSchema), nextCursor: z.string().nullable() }),
+      ),
+    },
+    ...errors(400, 401, 403, 404),
+  },
+});
+registry.registerPath({
+  method: 'get',
+  path: '/me/drives/{id}',
+  tags: ['drives'],
+  security,
+  summary: 'One open or announced drive, with the student’s eligibility',
+  request: { params: driveParams },
+  responses: {
+    200: { description: 'Drive', ...json(z.object({ drive: studentDriveSchema })) },
+    ...errors(401, 403, 404),
+  },
+});
+
+export function studentDrivesRoutes(c: DrivesController, authenticate: RequestHandler) {
+  const router = Router();
+  router.use(authenticate, tenantContext, authorize('profile:self'));
+  router.get('/', validate({ query: studentDriveQuery }), c.studentList);
+  router.get('/:id', validate({ params: driveParams }), c.studentGet);
+  return router;
+}
 
 export function drivesRoutes(c: DrivesController, authenticate: RequestHandler) {
   const router = Router();

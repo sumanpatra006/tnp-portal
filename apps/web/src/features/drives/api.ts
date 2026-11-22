@@ -7,6 +7,8 @@ import type {
   DriveListItem,
   EligibleCount,
   Paginated,
+  StudentDriveDto,
+  StudentDriveListItem,
   UpdateDriveInput,
 } from '@tnp/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -113,3 +115,20 @@ export const useDeleteDraft = () => {
     },
   });
 };
+
+// ───────── Student view ─────────
+
+export type MyDrivesQuery = { type?: string; eligible?: string; cursor?: string; limit: number };
+
+export const useMyDrives = (query: MyDrivesQuery) =>
+  useQuery({
+    queryKey: ['me', 'drives', query],
+    queryFn: () => api<Paginated<StudentDriveListItem>>(`/me/drives?${qs(query)}`),
+    placeholderData: keepPreviousData,
+  });
+
+export const useMyDrive = (id: string) =>
+  useQuery({
+    queryKey: ['me', 'drives', id],
+    queryFn: async () => (await api<{ drive: StudentDriveDto }>(`/me/drives/${id}`)).drive,
+  });

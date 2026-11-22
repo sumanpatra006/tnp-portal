@@ -77,17 +77,16 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/policy', institutions.policy);
   const companies = createCompaniesModule({ ...auth, audit });
   router.use('/companies', companies.router);
-  router.use(
-    '/drives',
-    createDrivesModule({
-      ...deps,
-      ...auth,
-      audit,
-      companies: companies.service,
-      settings: institutions.settings,
-      students: students.service,
-    }).router,
-  );
+  const drives = createDrivesModule({
+    ...deps,
+    ...auth,
+    audit,
+    companies: companies.service,
+    settings: institutions.settings,
+    students: students.service,
+  });
+  router.use('/drives', drives.router);
+  router.use('/me/drives', drives.studentRouter);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   return { api: router, webhooks: billing.webhooks };

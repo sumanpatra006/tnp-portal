@@ -3,6 +3,7 @@ import type {
   CreateDriveInput,
   DriveEventName,
   DriveQuery,
+  StudentDriveQuery,
   UpdateDriveInput,
 } from '@tnp/shared';
 import type { Request, RequestHandler } from 'express';
@@ -18,6 +19,16 @@ export function createDrivesController(service: DrivesService) {
   return {
     list: (async (req, res) => {
       res.json(await service.list(context(req).db, req.query as unknown as DriveQuery));
+    }) satisfies RequestHandler,
+
+    studentList: (async (req, res) => {
+      const { actor, db } = context(req);
+      res.json(await service.studentList(db, actor, req.query as unknown as StudentDriveQuery));
+    }) satisfies RequestHandler,
+
+    studentGet: (async (req, res) => {
+      const { actor, db } = context(req);
+      res.json({ drive: await service.studentGet(db, actor, String(req.params.id)) });
     }) satisfies RequestHandler,
 
     calendar: (async (req, res) => {

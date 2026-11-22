@@ -76,6 +76,18 @@ export function createDrivesRepository(db: TenantPrisma) {
   return {
     find: (id: string) => find(id),
 
+    /** Drives students can see, with what their pages show; one drive when `id` is given. */
+    live: (id?: string) =>
+      db.drive.findMany({
+        where: { status: { in: ['PUBLISHED', 'REGISTRATION_OPEN'] }, ...(id ? { id } : {}) },
+        include: {
+          company: { select: { id: true, name: true } },
+          jobProfiles: { orderBy: { createdAt: 'asc' } },
+          rounds: { orderBy: { sequence: 'asc' } },
+        },
+        take: 200,
+      }),
+
     /** Registration dates and rounds in [from, to), for drives that are not cancelled. */
     async calendar(from: Date, to: Date) {
       const range = { gte: from, lt: to };

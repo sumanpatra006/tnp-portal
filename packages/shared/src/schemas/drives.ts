@@ -230,6 +230,52 @@ export const calendarItemSchema = z.object({
 });
 export type CalendarItem = z.infer<typeof calendarItemSchema>;
 
+// ───────── Student view ─────────
+
+/** Drives students see: announced, or open for registration. */
+export const STUDENT_VISIBLE_STATUSES = ['PUBLISHED', 'REGISTRATION_OPEN'] as const;
+
+export const studentDriveQuery = cursorPaginationQuery.extend({
+  type: z.enum(DRIVE_TYPES).optional(),
+  /** Only drives the student may apply to. */
+  eligible: z.stringbool().optional(),
+});
+export type StudentDriveQuery = z.infer<typeof studentDriveQuery>;
+
+export const eligibilityReasonSchema = z.object({
+  code: z.enum(ELIGIBILITY_REASON_CODES),
+  /** Plain-language explanation for the student. */
+  message: z.string(),
+  params: z.record(z.string(), z.union([z.string(), z.number()])),
+});
+
+const studentDriveCore = {
+  ...driveCore,
+  status: z.enum(STUDENT_VISIBLE_STATUSES),
+  maxCtcPaise: z.int().nullable(),
+  /** Highest monthly stipend across the roles, in paise. */
+  maxStipendPaise: z.int().nullable(),
+  eligible: z.boolean(),
+  /** Every rule the student misses; empty when eligible. */
+  reasons: z.array(eligibilityReasonSchema),
+};
+
+export const studentDriveListItemSchema = z.object(studentDriveCore);
+export type StudentDriveListItem = z.infer<typeof studentDriveListItemSchema>;
+
+export const studentDriveSchema = z.object({
+  ...studentDriveCore,
+  description: z.string().nullable(),
+  eligibility: eligibilityRuleSchema,
+  jobProfiles: z.array(jobProfileSchema),
+  rounds: z.array(roundSchema),
+  /** The student's profile is verified; only verified students can apply. */
+  profileVerified: z.boolean(),
+  /** Registration is open, and the student is verified and eligible. */
+  canApply: z.boolean(),
+});
+export type StudentDriveDto = z.infer<typeof studentDriveSchema>;
+
 /** Job payloads on the drive queue: open or close registration at a scheduled time. */
 export const DRIVE_JOB_NAMES = { open: 'drive-open', close: 'drive-close' } as const;
 export const driveJobPayloadSchema = z.object({

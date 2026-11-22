@@ -1,6 +1,7 @@
 import type { TenantPrisma } from '@tnp/db';
 import {
   DRIVE_JOB_NAMES,
+  eligibilityRuleSchema,
   ELIGIBILITY_REASON_CODES,
   driveCtcPaise,
   driveTransition,
@@ -17,6 +18,9 @@ import {
   type EligibilityReasonCode,
   type EligibleCount,
   type Paginated,
+  type StudentDriveDto,
+  type StudentDriveListItem,
+  type StudentDriveQuery,
   type UpdateDriveInput,
 } from '@tnp/shared';
 import type { DriveQueue } from '../../config/queue.js';
@@ -25,7 +29,7 @@ import type { AuditService } from '../audit/index.js';
 import type { CompaniesService } from '../companies/index.js';
 import type { SettingsService } from '../institutions/settings.service.js';
 import type { StudentsService } from '../students/students.service.js';
-import { toDrive, toDriveListItem } from './drives.dto.js';
+import { toDrive, toDriveListItem, toStudentDrive } from './drives.dto.js';
 import { createDrivesRepository, type DriveFields, type DriveRow } from './drives.repository.js';
 
 type Actor = { id: string; institutionId: string | null };
@@ -69,7 +73,7 @@ export function createDrivesService(deps: {
   driveQueue: DriveQueue;
   companies: Pick<CompaniesService, 'get'>;
   settings: Pick<SettingsService, 'policy'>;
-  students: Pick<StudentsService, 'eligibilityPool'>;
+  students: Pick<StudentsService, 'eligibilityPool' | 'eligibilityOf'>;
   now?: () => Date;
 }) {
   const now = deps.now ?? (() => new Date());
@@ -134,7 +138,80 @@ export function createDrivesService(deps: {
     }
   };
 
+  /** Every live drive (or one), as the signed-in student sees it. */
+  const forStudent = async (db: TenantPrisma, userId: string, id?: string) => {
+    const [student, policy, rows] = await Promise.all([
+      deps.students.eligibilityOf(db, userId),
+      deps.settings.policy(db),
+      repo(db).live(id),
+    ]);
+    if (!student) throw new AppError('NOT_FOUND', 404, 'Student profile not found.');
+    return rows.map((row) => {
+      const result = evaluateEligibility(
+        student.profile,
+        eligibilityRuleSchema.parse(row.eligibility),
+        policy,
+        {
+          placementStatus: student.placementStatus,
+          // Offers arrive with applications; until then nobody holds one.
+          offerCount: 0,
+          acceptedCtcPaise: null,
+          driveCtcPaise: driveCtcPaise(
+            row.jobProfiles.map((p) => ({
+              ctcPaise: p.ctcPaise === null ? null : Number(p.ctcPaise),
+            })),
+          ),
+        },
+      );
+      return toStudentDrive(row, result, student);
+    });
+  };
+
   return {
+    /** Open drives first, closing soonest; then announced ones, opening soonest. */
+    async studentList(
+      db: TenantPrisma,
+      actor: Actor,
+      { type, eligible, cursor, limit }: StudentDriveQuery,
+    ): Promise<Paginated<StudentDriveListItem>> {
+      const time = (iso: string | null) => (iso ? Date.parse(iso) : Number.MAX_SAFE_INTEGER);
+      const all = (await forStudent(db, actor.id))
+        .filter(
+          (d) => (!type || d.type === type) && (eligible === undefined || d.eligible === eligible),
+        )
+        .sort((a, b) =>
+          a.status !== b.status
+            ? a.status === 'REGISTRATION_OPEN'
+              ? -1
+              : 1
+            : a.status === 'REGISTRATION_OPEN'
+              ? time(a.registrationClosesAt) - time(b.registrationClosesAt)
+              : time(a.registrationOpensAt) - time(b.registrationOpensAt),
+        );
+      const start = cursor ? all.findIndex((d) => d.id === cursor) + 1 : 0;
+      const page = all.slice(start, start + limit);
+      return {
+        data: page.map(
+          ({
+            description: _d,
+            eligibility: _e,
+            jobProfiles: _j,
+            rounds: _r,
+            profileVerified: _v,
+            canApply: _c,
+            ...item
+          }) => item,
+        ),
+        nextCursor: start + limit < all.length ? (page.at(-1)?.id ?? null) : null,
+      };
+    },
+
+    async studentGet(db: TenantPrisma, actor: Actor, id: string): Promise<StudentDriveDto> {
+      const [drive] = await forStudent(db, actor.id, id);
+      if (!drive) throw notFound();
+      return drive;
+    },
+
     async list(db: TenantPrisma, query: DriveQuery): Promise<Paginated<DriveListItem>> {
       const rows = await repo(db).list(query);
       const page = rows.slice(0, query.limit);

@@ -27,6 +27,25 @@ const fullProfile = {
   certifications: { orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.StudentProfileInclude;
 
+/** What drive eligibility reads from a profile. */
+const eligibilitySelect = {
+  id: true,
+  departmentId: true,
+  graduationYear: true,
+  gender: true,
+  cgpa: true,
+  activeBacklogs: true,
+  totalBacklogs: true,
+  gapYears: true,
+  placementStatus: true,
+  verificationStatus: true,
+  academics: {
+    where: { level: { in: ['TENTH', 'TWELFTH', 'DIPLOMA'] } },
+    select: { level: true, scoreType: true, score: true },
+  },
+} satisfies Prisma.StudentProfileSelect;
+export type EligibilityRow = Prisma.StudentProfileGetPayload<{ select: typeof eligibilitySelect }>;
+
 export type FullProfile = Prisma.StudentProfileGetPayload<{ include: typeof fullProfile }>;
 
 type Owned = { studentId: string };
@@ -43,22 +62,12 @@ export function createStudentsRepository(db: TenantPrisma) {
     verifiedForEligibility: () =>
       db.studentProfile.findMany({
         where: { verificationStatus: 'VERIFIED' },
-        select: {
-          id: true,
-          departmentId: true,
-          graduationYear: true,
-          gender: true,
-          cgpa: true,
-          activeBacklogs: true,
-          totalBacklogs: true,
-          gapYears: true,
-          placementStatus: true,
-          academics: {
-            where: { level: { in: ['TENTH', 'TWELFTH', 'DIPLOMA'] } },
-            select: { level: true, scoreType: true, score: true },
-          },
-        },
+        select: eligibilitySelect,
       }),
+
+    /** One student's eligibility fields, by their user id. */
+    eligibilityByUser: (userId: string) =>
+      db.studentProfile.findFirst({ where: { userId }, select: eligibilitySelect }),
 
     findProfileByUser: (userId: string) =>
       db.studentProfile.findFirst({ where: { userId }, include: fullProfile }),
