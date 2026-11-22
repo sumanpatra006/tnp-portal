@@ -106,6 +106,14 @@ export function createDrivesRepository(db: TenantPrisma) {
         },
       }),
 
+    /** The rounds of several drives, in order. */
+    roundsOf: (driveIds: string[]) =>
+      db.round.findMany({
+        where: { driveId: { in: driveIds } },
+        orderBy: { sequence: 'asc' },
+        select: { id: true, driveId: true, sequence: true, name: true, isFinal: true },
+      }),
+
     /** The drive a round belongs to. */
     roundDrive: (roundId: string) =>
       db.round.findFirst({

@@ -620,6 +620,209 @@ async function seedDrives(institutionId: string) {
   console.log(`seeded ${drives.length} sample drives`);
 }
 
+/**
+ * One verified student, already selected in an in-progress drive with an offer to answer, and
+ * eligible for the open sample drive: the starting point of the apply-and-accept walkthrough.
+ * Every seed run puts this student back to that state.
+ */
+async function seedOfferStudent(institutionId: string, slug: string) {
+  const prefix = slug.split('-')[0]?.toUpperCase() ?? 'DEMO';
+  const email = `offer-student@${slug}.test`;
+  const regNo = `${prefix}-CSE-2027-900`;
+  const officer = await prisma.user.findFirstOrThrow({
+    where: { institutionId, role: Role.TNP_OFFICER },
+  });
+  const department = await prisma.department.findUniqueOrThrow({
+    where: { institutionId_code: { institutionId, code: 'CSE' } },
+  });
+  const user = await prisma.user.upsert({
+    where: { institutionId_email: { institutionId, email } },
+    update: {},
+    create: {
+      institutionId,
+      email,
+      name: 'Sample Offer Student',
+      role: Role.STUDENT,
+      phone: samplePhone(900),
+      emailVerifiedAt: new Date(),
+    },
+  });
+  await prisma.studentAllowlist.upsert({
+    where: { institutionId_regNo: { institutionId, regNo } },
+    update: {},
+    create: {
+      institutionId,
+      regNo,
+      email,
+      name: user.name,
+      departmentId: department.id,
+      graduationYear: 2027,
+      claimedAt: new Date(),
+    },
+  });
+  const profile = await prisma.studentProfile.upsert({
+    where: { userId: user.id },
+    update: { placementStatus: 'UNPLACED', acceptedOfferCount: 0, bestAcceptedCtcPaise: null },
+    create: {
+      institutionId,
+      userId: user.id,
+      regNo,
+      departmentId: department.id,
+      graduationYear: 2027,
+      gender: 'FEMALE',
+      cgpa: '8.60',
+      ...skillGroups(0),
+      skills: [],
+      profileCompleted: true,
+      verificationStatus: 'VERIFIED',
+      submittedAt: day('2026-07-20'),
+      verifiedById: officer.id,
+      verifiedAt: day('2026-08-01'),
+      consentAt: new Date(),
+      academics: {
+        create: [
+          {
+            institutionId,
+            level: 'TENTH',
+            scoreType: 'PERCENTAGE',
+            score: '88.00',
+            board: 'CBSE',
+            passingYear: 2021,
+          },
+          {
+            institutionId,
+            level: 'TWELFTH',
+            scoreType: 'PERCENTAGE',
+            score: '84.00',
+            board: 'State Board',
+            passingYear: 2023,
+          },
+        ],
+      },
+    },
+  });
+
+  // Back to the starting point: no answers, no other applications.
+  const applicationIds = (
+    await prisma.application.findMany({ where: { studentId: profile.id }, select: { id: true } })
+  ).map((a) => a.id);
+  const offerIds = (
+    await prisma.offer.findMany({
+      where: { applicationId: { in: applicationIds } },
+      select: { id: true },
+    })
+  ).map((o) => o.id);
+  await prisma.offerEvent.deleteMany({ where: { offerId: { in: offerIds } } });
+  await prisma.offer.deleteMany({ where: { id: { in: offerIds } } });
+  await prisma.roundResult.deleteMany({ where: { applicationId: { in: applicationIds } } });
+  await prisma.applicationEvent.deleteMany({ where: { applicationId: { in: applicationIds } } });
+  await prisma.resumeSnapshot.deleteMany({ where: { applicationId: { in: applicationIds } } });
+  await prisma.application.deleteMany({ where: { id: { in: applicationIds } } });
+
+  const company = await prisma.company.findUniqueOrThrow({
+    where: { institutionId_name: { institutionId, name: 'Sample Motors Ltd' } },
+  });
+  const title = 'Graduate Trainee';
+  const drive =
+    (await prisma.drive.findFirst({
+      where: { institutionId, companyId: company.id, title },
+      include: { jobProfiles: true, rounds: true },
+    })) ??
+    (await prisma.drive.create({
+      data: {
+        institutionId,
+        companyId: company.id,
+        title,
+        description: 'Sample drive for local development: rounds done, offers made.',
+        type: 'FULL_TIME',
+        mode: 'ON_CAMPUS',
+        status: 'IN_PROGRESS',
+        location: 'Chennai',
+        registrationOpensAt: day('2026-10-01'),
+        registrationClosesAt: day('2026-10-10'),
+        createdById: officer.id,
+        jobProfiles: {
+          create: [{ institutionId, title: 'Graduate Trainee', ctcPaise: 9 * LPA_PAISE }],
+        },
+        rounds: {
+          create: [
+            { institutionId, sequence: 1, name: 'Interview', type: 'TECHNICAL', isFinal: true },
+          ],
+        },
+        events: {
+          create: [
+            ['PUBLISH', 'DRAFT', 'PUBLISHED'],
+            ['OPEN', 'PUBLISHED', 'REGISTRATION_OPEN'],
+            ['CLOSE', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED'],
+            ['START', 'REGISTRATION_CLOSED', 'IN_PROGRESS'],
+          ].map(([event, fromStatus, toStatus]) => ({
+            institutionId,
+            event: event ?? '',
+            fromStatus: fromStatus as 'DRAFT',
+            toStatus: toStatus as 'PUBLISHED',
+            actorId: officer.id,
+          })),
+        },
+      },
+      include: { jobProfiles: true, rounds: true },
+    }));
+
+  const application = await prisma.application.create({
+    data: {
+      institutionId,
+      studentId: profile.id,
+      driveId: drive.id,
+      jobProfileId: drive.jobProfiles[0]?.id ?? '',
+      status: 'SELECTED',
+      appliedAt: day('2026-10-05'),
+      events: {
+        create: [
+          [null, 'APPLIED', 'APPLY', null, user.id],
+          ['APPLIED', 'SHORTLISTED', 'SHORTLIST', 'Interview: qualified', officer.id],
+          ['SHORTLISTED', 'IN_ROUNDS', 'START_ROUNDS', 'Interview: qualified', officer.id],
+          ['IN_ROUNDS', 'SELECTED', 'SELECT', 'Interview: qualified', officer.id],
+        ].map(([fromStatus, toStatus, event, note, actorId]) => ({
+          institutionId,
+          fromStatus: fromStatus as 'APPLIED' | null,
+          toStatus: toStatus as 'APPLIED',
+          event: event ?? '',
+          note,
+          actorId,
+        })),
+      },
+    },
+  });
+  await prisma.roundResult.create({
+    data: {
+      institutionId,
+      roundId: drive.rounds[0]?.id ?? '',
+      applicationId: application.id,
+      outcome: 'QUALIFIED',
+      recordedById: officer.id,
+    },
+  });
+  await prisma.offer.create({
+    data: {
+      institutionId,
+      applicationId: application.id,
+      ctcPaise: 9 * LPA_PAISE,
+      joiningDate: day('2027-07-01'),
+      acceptBy: new Date(Date.now() + 30 * 86_400_000),
+      issuedById: officer.id,
+      events: {
+        create: {
+          institutionId,
+          event: 'ISSUE',
+          fromStatus: null,
+          toStatus: 'ISSUED',
+          actorId: officer.id,
+        },
+      },
+    },
+  });
+  console.log(`seeded ${email}: selected, with an offer to answer`);
+}
+
 async function main() {
   for (const { slug, name } of INSTITUTIONS) {
     const institution = await prisma.institution.upsert({
@@ -712,6 +915,7 @@ async function main() {
       await seedStudents(institution.id, slug);
       await seedStudentFiles(institution.id, slug);
       await seedDrives(institution.id);
+      await seedOfferStudent(institution.id, slug);
     }
   }
 

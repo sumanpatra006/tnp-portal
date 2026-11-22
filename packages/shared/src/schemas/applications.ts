@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { eligibilityReasonSchema } from './drives.js';
 import { cursorPaginationQuery, idSchema } from './common.js';
-import { APPLICATION_STATUSES } from '../statuses.js';
+import { APPLICATION_STATUSES, ROUND_OUTCOMES } from '../statuses.js';
 import { DRIVE_STATUSES } from './drives.js';
 
 export const applyInputSchema = z.object({ jobProfileId: idSchema }).strict();
@@ -46,6 +46,16 @@ export const myApplicationSchema = z.object({
   }),
   /** Oldest first. */
   events: z.array(applicationEventSchema),
+  /** The drive's rounds in order, with the student's outcome in each so far. */
+  rounds: z.array(
+    z.object({
+      id: z.string(),
+      sequence: z.int(),
+      name: z.string(),
+      isFinal: z.boolean(),
+      outcome: z.enum(ROUND_OUTCOMES).nullable(),
+    }),
+  ),
   /** Still APPLIED and registration still open. */
   canWithdraw: z.boolean(),
 });

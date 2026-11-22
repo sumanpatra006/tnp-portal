@@ -193,6 +193,18 @@ export function createDrivesService(deps: {
     /** A drive's status and rounds in order; null when there is no such drive here. */
     driveRounds: (db: TenantPrisma, driveId: string) => repo(db).driveWithRounds(driveId),
 
+    /** Each drive's rounds in order, by drive id. */
+    async roundsOf(db: TenantPrisma, driveIds: string[]) {
+      const byDrive = new Map<
+        string,
+        { id: string; sequence: number; name: string; isFinal: boolean }[]
+      >();
+      for (const { driveId, ...round } of await repo(db).roundsOf([...new Set(driveIds)])) {
+        byDrive.set(driveId, [...(byDrive.get(driveId) ?? []), round]);
+      }
+      return byDrive;
+    },
+
     /** The round, its drive's status and all of that drive's rounds; null if there is none. */
     async roundContext(db: TenantPrisma, roundId: string) {
       const found = await repo(db).roundDrive(roundId);

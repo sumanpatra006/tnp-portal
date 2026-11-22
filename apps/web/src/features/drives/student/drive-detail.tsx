@@ -4,7 +4,10 @@ import type { StudentDriveDto } from '@tnp/shared';
 import { Button, ErrorState, Skeleton, Tag } from '@tnp/ui';
 import { ArrowLeftIcon, CircleAlertIcon, CircleCheckIcon, SendIcon } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import dynamic from 'next/dynamic';
+import { useState, type ReactNode } from 'react';
+import { useMyApplications } from '@/features/applications/api';
+import { APPLICATION_STATUS_LABEL } from '@/features/applications/labels';
 import { errorMessage } from '@/features/auth/errors';
 import { formatLpa, formatStipend } from '@/lib/money';
 import { useMyDrive } from '../api';
@@ -12,6 +15,11 @@ import { DRIVE_MODE_LABEL, DRIVE_TYPE_LABEL, formatWhen, ROUND_TYPE_LABEL } from
 import { ruleLines } from '../rules';
 import { EligibilityTag } from './eligibility-tag';
 import { timingText } from './format';
+
+// Loaded when the student applies.
+const ApplySheet = dynamic(() =>
+  import('@/features/applications/components/apply-sheet').then((m) => m.ApplySheet),
+);
 
 const linkClass =
   'inline-flex items-center gap-1 text-ink underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
@@ -43,7 +51,41 @@ function applyNote(d: StudentDriveDto): ReactNode {
     return d.registrationOpensAt
       ? `Registration opens ${formatWhen(d.registrationOpensAt)}.`
       : 'Registration has not opened yet.';
-  return 'You can apply. Applying from this page arrives in the next update.';
+  return 'Your profile and resume as they are now go with your application.';
+}
+
+/** Apply, or what happened to the application already made. */
+function ApplyArea({ d }: { d: StudentDriveDto }) {
+  const [open, setOpen] = useState(false);
+  const applications = useMyApplications();
+  const mine = applications.data?.find((a) => a.drive.id === d.id && a.status !== 'WITHDRAWN');
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-3">
+      {mine ? (
+        <p className="type-body text-ink">
+          You applied for {mine.jobProfile.title} on {formatWhen(mine.appliedAt)}:{' '}
+          <span className="type-label">{APPLICATION_STATUS_LABEL[mine.status]}</span>.{' '}
+          <Link href="/student/applications" className={linkClass}>
+            Your applications
+          </Link>
+        </p>
+      ) : (
+        <>
+          <Button
+            icon={SendIcon}
+            disabled={!d.canApply || applications.isPending}
+            className="self-start"
+            onClick={() => setOpen(true)}
+          >
+            Apply
+          </Button>
+          <p className="type-body-dense text-ink-muted">{applyNote(d)}</p>
+        </>
+      )}
+      {/* Outside the switch: it stays open to show its success after the list refreshes. */}
+      {open && <ApplySheet drive={d} open={open} onOpenChange={setOpen} />}
+    </div>
+  );
 }
 
 function Detail({ d }: { d: StudentDriveDto }) {
@@ -117,13 +159,7 @@ function Detail({ d }: { d: StudentDriveDto }) {
             </ul>
           </>
         )}
-        <div className="flex flex-col gap-2 border-t border-line pt-3">
-          {/* Wired to applications in the next update; until then it explains itself. */}
-          <Button icon={SendIcon} disabled className="self-start">
-            Apply
-          </Button>
-          <p className="type-body-dense text-ink-muted">{applyNote(d)}</p>
-        </div>
+        <ApplyArea d={d} />
       </section>
 
       <Section id="jd" title="About the job">

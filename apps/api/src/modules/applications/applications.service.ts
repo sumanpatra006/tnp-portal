@@ -30,7 +30,10 @@ const isUniqueViolation = (err: unknown) =>
 /** Students applying to drives, withdrawing, and following their applications. */
 export function createApplicationsService(deps: {
   students: Pick<StudentsService, 'eligibilityOf'>;
-  drives: Pick<DrivesService, 'applyTarget' | 'isOpenForApplications' | 'jobProfileSummaries'>;
+  drives: Pick<
+    DrivesService,
+    'applyTarget' | 'isOpenForApplications' | 'jobProfileSummaries' | 'roundsOf'
+  >;
   settings: Pick<SettingsService, 'policy'>;
   resume: Pick<ResumeService, 'prepare' | 'render'>;
   now?: () => Date;
@@ -45,13 +48,19 @@ export function createApplicationsService(deps: {
   };
 
   const present = async (db: TenantPrisma, rows: ApplicationWithEvents[]) => {
-    const summaries = await deps.drives.jobProfileSummaries(
-      db,
-      rows.map((r) => r.jobProfileId),
-    );
+    const [summaries, rounds] = await Promise.all([
+      deps.drives.jobProfileSummaries(
+        db,
+        rows.map((r) => r.jobProfileId),
+      ),
+      deps.drives.roundsOf(
+        db,
+        rows.map((r) => r.driveId),
+      ),
+    ]);
     return rows.flatMap((r) => {
       const summary = summaries.get(r.jobProfileId);
-      return summary ? [toMyApplication(r, summary, now())] : [];
+      return summary ? [toMyApplication(r, summary, rounds.get(r.driveId) ?? [], now())] : [];
     });
   };
 

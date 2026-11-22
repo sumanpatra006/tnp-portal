@@ -7,6 +7,7 @@ const owned = <T>(data: T) => data as T & { institutionId: string };
 
 const withEvents = {
   events: { orderBy: { createdAt: 'asc' } },
+  results: { select: { roundId: true, outcome: true } },
 } satisfies Prisma.ApplicationInclude;
 
 /** All application access; pass the transaction client to write inside one. */
@@ -31,7 +32,7 @@ export function createApplicationsRepository(db: TenantTx) {
       await db.resumeSnapshot.create({
         data: owned({ applicationId: application.id, ...snapshot }),
       });
-      return { ...application, events: [event] };
+      return { ...application, events: [event], results: [] };
     },
 
     findOwn: (studentId: string, id: string) =>
