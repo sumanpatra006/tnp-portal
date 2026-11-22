@@ -1,4 +1,10 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  randomBytes,
+  randomUUID,
+} from 'node:crypto';
 import { ROLES, type Role } from '@tnp/shared';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -51,7 +57,10 @@ export function createTokenService(
   repo: AuthRepository,
   now: () => Date = () => new Date(),
 ) {
-  const { privateKey, publicKey, issuer, audience } = config;
+  const { issuer, audience } = config;
+  // Parsed once: given PEM text, jsonwebtoken would parse the key again on every call.
+  const privateKey = createPrivateKey(config.privateKey);
+  const publicKey = createPublicKey(config.publicKey);
 
   // 7 days from now, but never past 30 days from the start of the session (the family).
   // createdAt comes from the same clock as expiresAt, so the 30-day cap never drifts with the DB clock.

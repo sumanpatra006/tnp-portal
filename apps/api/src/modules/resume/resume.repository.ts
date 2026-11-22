@@ -6,11 +6,12 @@ export function createResumeRepository(db: TenantPrisma) {
     /** The file for this exact data, created as PENDING the first time. */
     async findOrCreate(studentId: string, dataHash: string, data: Prisma.InputJsonValue) {
       const where = { studentId_dataHash: { studentId, dataHash } };
+      // Read first: usually the file exists, and this is one query where upsert needs a transaction.
+      const existing = await db.resumeFile.findUnique({ where });
+      if (existing) return existing;
       try {
-        return await db.resumeFile.upsert({
-          where,
-          update: {},
-          create: { studentId, dataHash, data } as Prisma.ResumeFileUncheckedCreateInput,
+        return await db.resumeFile.create({
+          data: { studentId, dataHash, data } as Prisma.ResumeFileUncheckedCreateInput,
         });
       } catch (err) {
         // Two requests creating the same file at once: the other one won, so use its row.
