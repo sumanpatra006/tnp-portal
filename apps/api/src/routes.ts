@@ -21,6 +21,7 @@ import { createCompaniesModule } from './modules/companies/index.js';
 import { createDrivesModule } from './modules/drives/index.js';
 import { createResumeModule } from './modules/resume/index.js';
 import { createApplicationsModule } from './modules/applications/index.js';
+import { createOffersModule } from './modules/offers/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createPlatformModule } from './modules/platform/index.js';
@@ -117,6 +118,18 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   });
   router.use('/me/applications', applications.router);
   router.use(applications.staffRouter);
+  const offers = createOffersModule({
+    ...deps,
+    ...auth,
+    audit,
+    applications: applications.service,
+    students: students.service,
+    drives: drives.service,
+    settings: institutions.settings,
+    files: files.service,
+  });
+  router.use('/me/offers', offers.router);
+  router.use(offers.staffRouter);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   return { api: router, webhooks: billing.webhooks };

@@ -159,9 +159,7 @@ export function createDrivesService(deps: {
         policy,
         {
           placementStatus: student.placementStatus,
-          // Offers arrive with applications; until then nobody holds one.
-          offerCount: 0,
-          acceptedCtcPaise: null,
+          ...student.placement,
           driveCtcPaise: driveCtcPaise(
             row.jobProfiles.map((p) => ({
               ctcPaise: p.ctcPaise === null ? null : Number(p.ctcPaise),
@@ -459,11 +457,9 @@ export function createDrivesService(deps: {
       const counts = new Map<EligibilityReasonCode, number>();
       let eligible = 0;
       for (const student of pool) {
-        // Offers arrive with applications; until then nobody holds one.
         const result = evaluateEligibility(student.profile, drive.eligibility, policy, {
           placementStatus: student.placementStatus,
-          offerCount: 0,
-          acceptedCtcPaise: null,
+          ...student.placement,
           driveCtcPaise: ctc,
         });
         if (result.eligible) eligible += 1;

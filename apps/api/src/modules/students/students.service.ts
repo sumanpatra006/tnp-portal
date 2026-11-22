@@ -18,8 +18,10 @@ import type { FilesService } from '../files/files.service.js';
 import type { SettingsService } from '../institutions/settings.service.js';
 import type { VerificationService } from '../verification/verification.service.js';
 import { fromDay, toProfile } from './students.dto.js';
+import type { TenantTx } from '../../utils/db.js';
 import {
   createStudentsRepository,
+  recordAcceptance,
   type EligibilityRow,
   type FullProfile,
 } from './students.repository.js';
@@ -97,6 +99,11 @@ const forEligibility = (r: EligibilityRow) => ({
   placementStatus: r.placementStatus,
   verified: r.verificationStatus === 'VERIFIED',
   emailVerified: r.user.emailVerifiedAt !== null,
+  /** What the placement policy counts: offers accepted so far and the best CTC among them. */
+  placement: {
+    offerCount: r.acceptedOfferCount,
+    acceptedCtcPaise: r.bestAcceptedCtcPaise === null ? null : Number(r.bestAcceptedCtcPaise),
+  },
   profile: {
     departmentId: r.departmentId,
     graduationYear: r.graduationYear,
@@ -170,6 +177,10 @@ export function createStudentsService(deps: {
     /** Verified students as drive eligibility sees them. */
     eligibilityPool: async (db: Db) =>
       (await repo(db).verifiedForEligibility()).map(forEligibility),
+
+    /** The student is placed: counted inside the caller's transaction (offer acceptance). */
+    recordAcceptance: (tx: TenantTx, studentId: string, ctcPaise: bigint | null) =>
+      recordAcceptance(tx, studentId, ctcPaise),
 
     /** Who each student is, for staff lists: name, reg no, department code and CGPA. */
     async summaries(db: Db, ids: string[]) {

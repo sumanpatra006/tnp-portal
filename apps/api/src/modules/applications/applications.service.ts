@@ -2,12 +2,14 @@ import { Prisma, type TenantPrisma } from '@tnp/db';
 import {
   applicationTransition,
   evaluateEligibility,
+  type ApplicationStatus,
   type ApplyInput,
   type MyApplicationDto,
   type MyApplicationsQuery,
   type Paginated,
 } from '@tnp/shared';
 import { AppError } from '../../utils/AppError.js';
+import type { TenantTx } from '../../utils/db.js';
 import type { DrivesService } from '../drives/index.js';
 import type { SettingsService } from '../institutions/settings.service.js';
 import type { ResumeService } from '../resume/resume.service.js';
@@ -60,6 +62,49 @@ export function createApplicationsService(deps: {
   };
 
   return {
+    /** One application's owner, status and role; null when there is none here. */
+    find: (db: TenantPrisma, id: string) => repo(db).find(id),
+
+    idsForStudent: (db: TenantPrisma, studentId: string) => repo(db).idsForStudent(studentId),
+
+    idsForDrive: (db: TenantPrisma, driveId: string) => repo(db).idsForDrive(driveId),
+
+    /** The student's other applications still in the running, with each role's CTC. */
+    async openForStudent(db: TenantPrisma, studentId: string, exceptId: string) {
+      const rows = await repo(db).openForStudent(studentId, exceptId);
+      const roles = await deps.drives.jobProfileSummaries(
+        db,
+        rows.map((r) => r.jobProfileId),
+      );
+      return rows.map((r) => ({
+        ...r,
+        ctcPaise: roles.get(r.jobProfileId)?.jobProfile.ctcPaise ?? null,
+      }));
+    },
+
+    /** The placement policy withdraws these, inside the caller's transaction. */
+    async autoWithdraw(
+      tx: TenantTx,
+      items: { id: string; status: ApplicationStatus }[],
+      actorId: string,
+      note: string,
+    ) {
+      for (const item of items) {
+        const moved = await repo(tx).transition(
+          item.id,
+          item.status,
+          'WITHDRAWN',
+          'AUTO_WITHDRAW',
+          actorId,
+          { withdrawnAt: now() },
+          note,
+        );
+        if (!moved) {
+          throw new AppError('INVALID_TRANSITION', 409, 'An application changed meanwhile.');
+        }
+      }
+    },
+
     /**
      * Re-checks everything the drive page showed (verified profile, open registration,
      * eligibility and policy), then creates the application, its first event and a snapshot of
@@ -91,9 +136,7 @@ export function createApplicationsService(deps: {
       const policy = await deps.settings.policy(db);
       const result = evaluateEligibility(student.profile, target.rules, policy, {
         placementStatus: student.placementStatus,
-        // Offers arrive with the offers module; until then nobody holds one.
-        offerCount: 0,
-        acceptedCtcPaise: null,
+        ...student.placement,
         driveCtcPaise: target.driveCtcPaise,
       });
       if (!result.eligible) {

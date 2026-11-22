@@ -4,6 +4,8 @@ export const APPLICATION_EVENTS = [
   'APPLY',
   /** The student withdraws before registration closes. */
   'WITHDRAW',
+  /** The placement policy withdraws it when the student accepts another offer. */
+  'AUTO_WITHDRAW',
   'SHORTLIST',
   'START_ROUNDS',
   /** The student qualified the final round. */
@@ -16,9 +18,14 @@ const TRANSITIONS: Record<
   ApplicationStatus,
   Partial<Record<ApplicationEventName, ApplicationStatus>>
 > = {
-  APPLIED: { WITHDRAW: 'WITHDRAWN', SHORTLIST: 'SHORTLISTED', REJECT: 'REJECTED' },
-  SHORTLISTED: { START_ROUNDS: 'IN_ROUNDS', REJECT: 'REJECTED' },
-  IN_ROUNDS: { SELECT: 'SELECTED', REJECT: 'REJECTED' },
+  APPLIED: {
+    WITHDRAW: 'WITHDRAWN',
+    AUTO_WITHDRAW: 'WITHDRAWN',
+    SHORTLIST: 'SHORTLISTED',
+    REJECT: 'REJECTED',
+  },
+  SHORTLISTED: { START_ROUNDS: 'IN_ROUNDS', REJECT: 'REJECTED', AUTO_WITHDRAW: 'WITHDRAWN' },
+  IN_ROUNDS: { SELECT: 'SELECTED', REJECT: 'REJECTED', AUTO_WITHDRAW: 'WITHDRAWN' },
   SELECTED: {},
   REJECTED: {},
   WITHDRAWN: {},

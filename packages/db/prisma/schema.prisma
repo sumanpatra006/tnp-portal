@@ -72,6 +72,8 @@ model Institution {
   applications       Application[]
   applicationEvents  ApplicationEvent[]
   roundResults       RoundResult[]
+  offers             Offer[]
+  offerEvents        OfferEvent[]
   resumeSnapshots    ResumeSnapshot[]
 
   @@map("institutions")
@@ -271,43 +273,47 @@ enum RequestStatus {
 }
 
 model StudentProfile {
-  id                 String             @id @default(cuid())
-  institutionId      String
-  institution        Institution        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
-  userId             String             @unique
-  user               User               @relation(fields: [userId], references: [id], onDelete: Restrict)
-  regNo              String
-  departmentId       String
-  department         Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  graduationYear     Int
-  gender             Gender?
-  dateOfBirth        DateTime?          @db.Date
-  photoKey           String?
-  cgpa               Decimal?           @db.Decimal(4, 2)
-  activeBacklogs     Int                @default(0)
-  totalBacklogs      Int                @default(0)
-  gapYears           Int                @default(0)
+  id                   String             @id @default(cuid())
+  institutionId        String
+  institution          Institution        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  userId               String             @unique
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  regNo                String
+  departmentId         String
+  department           Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  graduationYear       Int
+  gender               Gender?
+  dateOfBirth          DateTime?          @db.Date
+  photoKey             String?
+  cgpa                 Decimal?           @db.Decimal(4, 2)
+  activeBacklogs       Int                @default(0)
+  totalBacklogs        Int                @default(0)
+  gapYears             Int                @default(0)
   /// Skills by group, as a resume lists them; `skills` holds the ones in no group ("Other").
-  skillLanguages     String[]           @default([])
-  skillFrameworks    String[]           @default([])
-  skillTools         String[]           @default([])
-  skillLibraries     String[]           @default([])
-  skills             String[]
-  linkedinUrl        String?
-  githubUrl          String?
-  portfolioUrl       String?
-  profileCompleted   Boolean            @default(false)
-  verificationStatus VerificationStatus @default(DRAFT)
+  skillLanguages       String[]           @default([])
+  skillFrameworks      String[]           @default([])
+  skillTools           String[]           @default([])
+  skillLibraries       String[]           @default([])
+  skills               String[]
+  linkedinUrl          String?
+  githubUrl            String?
+  portfolioUrl         String?
+  profileCompleted     Boolean            @default(false)
+  verificationStatus   VerificationStatus @default(DRAFT)
   /// When the profile last entered SUBMITTED; the verification queue is oldest first.
-  submittedAt        DateTime?
-  verifiedById       String?
-  verifiedAt         DateTime?
-  placementStatus    PlacementStatus    @default(UNPLACED)
-  optOutReason       String?
-  consentAt          DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  deletedAt          DateTime?
+  submittedAt          DateTime?
+  verifiedById         String?
+  verifiedAt           DateTime?
+  placementStatus      PlacementStatus    @default(UNPLACED)
+  /// Offers the student has accepted, and the best CTC among them; kept with each acceptance
+  /// for the placement policy.
+  acceptedOfferCount   Int                @default(0)
+  bestAcceptedCtcPaise BigInt?
+  optOutReason         String?
+  consentAt            DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  deletedAt            DateTime?
 
   academics          AcademicRecord[]
   documents          Document[]
@@ -658,6 +664,7 @@ model ImportJob {
 enum UploadPurpose {
   STUDENT_DOCUMENT
   PROFILE_PHOTO
+  OFFER_LETTER
 }
 
 enum UploadStatus {
@@ -967,6 +974,7 @@ model Application {
   events   ApplicationEvent[]
   snapshot ResumeSnapshot?
   results  RoundResult[]
+  offer    Offer?
 
   @@unique([studentId, jobProfileId])
   @@index([institutionId, status])
@@ -1038,4 +1046,58 @@ model RoundResult {
   @@index([applicationId])
   @@index([institutionId])
   @@map("round_results")
+}
+
+enum OfferStatus {
+  ISSUED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  REVOKED
+}
+
+/// The offer made to a selected applicant. Status changes go through OfferEvent.
+model Offer {
+  id             String      @id @default(cuid())
+  institutionId  String
+  institution    Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  applicationId  String      @unique
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  /// Annual CTC, in paise.
+  ctcPaise       BigInt?
+  /// Monthly stipend, in paise.
+  stipendPaise   BigInt?
+  joiningDate    DateTime?   @db.Date
+  offerLetterKey String?
+  acceptBy       DateTime
+  status         OfferStatus @default(ISSUED)
+  respondedAt    DateTime?
+  issuedById     String
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  events OfferEvent[]
+
+  @@index([institutionId, status])
+  @@index([status, acceptBy])
+  @@map("offers")
+}
+
+/// One status change of an offer; append-only history.
+model OfferEvent {
+  id            String       @id @default(cuid())
+  institutionId String
+  institution   Institution  @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  offerId       String
+  offer         Offer        @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  event         String
+  fromStatus    OfferStatus?
+  toStatus      OfferStatus
+  /// Null when the expiry job made the change.
+  actorId       String?
+  createdAt     DateTime     @default(now())
+
+  @@index([offerId, createdAt])
+  @@index([institutionId])
+  @@map("offer_events")
 }

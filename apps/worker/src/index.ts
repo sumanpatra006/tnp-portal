@@ -1,4 +1,4 @@
-import { BILLING_JOB_NAMES, QUEUES } from '@tnp/shared';
+import { BILLING_JOB_NAMES, OFFER_JOB_NAMES, QUEUES } from '@tnp/shared';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
@@ -6,6 +6,7 @@ import { loadEnv } from './env.js';
 import { createMailer } from './mailer.js';
 import { createBillingProcessor } from './processors/billing.js';
 import { createDriveProcessor } from './processors/drive.js';
+import { createOffersProcessor, EXPIRE_EVERY_MS } from './processors/offers.js';
 import { createPdfProcessor } from './processors/pdf.js';
 import { createImportProcessor } from './processors/import.js';
 import { createStorage } from './storage.js';
@@ -50,6 +51,12 @@ await billingQueue.upsertJobScheduler(
   { every: 60 * 60_000 },
   { name: BILLING_JOB_NAMES.dunning },
 );
+const offersQueue = new Queue(QUEUES.offers, { connection });
+await offersQueue.upsertJobScheduler(
+  OFFER_JOB_NAMES.expire,
+  { every: EXPIRE_EVERY_MS },
+  { name: OFFER_JOB_NAMES.expire },
+);
 const mailer = createMailer(env.SMTP_URL, env.MAIL_FROM, logger);
 
 const workers = [
@@ -57,6 +64,7 @@ const workers = [
   new Worker(QUEUES.import, createImportProcessor({ storage, logger }), { connection }),
   new Worker(QUEUES.pdf, createPdfProcessor({ storage, logger }), { connection }),
   new Worker(QUEUES.drive, createDriveProcessor({ logger }), { connection }),
+  new Worker(QUEUES.offers, createOffersProcessor({ logger }), { connection }),
   new Worker(
     QUEUES.billing,
     createBillingProcessor({ mailer, logger, webOrigin: env.WEB_ORIGIN }),
@@ -75,7 +83,7 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   logger.info({ signal }, 'shutting down');
   await Promise.all(workers.map((w) => w.close()));
-  await Promise.all([systemQueue.close(), billingQueue.close()]);
+  await Promise.all([systemQueue.close(), billingQueue.close(), offersQueue.close()]);
   await connection.quit();
   process.exit(0);
 }

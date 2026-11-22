@@ -14,7 +14,7 @@ const EXTENSIONS: Record<UploadMimeType, readonly string[]> = {
   'image/png': ['.png'],
 };
 
-export const UPLOAD_PURPOSES = ['STUDENT_DOCUMENT', 'PROFILE_PHOTO'] as const;
+export const UPLOAD_PURPOSES = ['STUDENT_DOCUMENT', 'PROFILE_PHOTO', 'OFFER_LETTER'] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
 /** What each purpose accepts, who may upload it, and who besides the uploader may read it. */
@@ -28,6 +28,8 @@ export const UPLOAD_RULES: Record<
     upload: 'profile:self',
     read: 'student:read',
   },
+  // Students read their own letter through the offer, never through the files routes.
+  OFFER_LETTER: { types: ['application/pdf'], upload: 'offer:manage', read: 'offer:manage' },
 };
 
 /**

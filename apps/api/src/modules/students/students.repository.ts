@@ -1,4 +1,5 @@
 import { Prisma, type TenantPrisma } from '@tnp/db';
+import type { TenantTx } from '../../utils/db.js';
 
 const isMissing = (err: unknown) =>
   err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025';
@@ -40,12 +41,32 @@ const eligibilitySelect = {
   gapYears: true,
   placementStatus: true,
   verificationStatus: true,
+  acceptedOfferCount: true,
+  bestAcceptedCtcPaise: true,
   user: { select: { emailVerifiedAt: true } },
   academics: {
     where: { level: { in: ['TENTH', 'TWELFTH', 'DIPLOMA'] } },
     select: { level: true, scoreType: true, score: true },
   },
 } satisfies Prisma.StudentProfileSelect;
+/** Marks the student placed and counts the accepted offer, inside the caller's transaction. */
+export async function recordAcceptance(tx: TenantTx, studentId: string, ctcPaise: bigint | null) {
+  const current = await tx.studentProfile.findFirstOrThrow({
+    where: { id: studentId },
+    select: { bestAcceptedCtcPaise: true },
+  });
+  const best = current.bestAcceptedCtcPaise;
+  await tx.studentProfile.update({
+    where: { id: studentId },
+    data: {
+      placementStatus: 'PLACED',
+      acceptedOfferCount: { increment: 1 },
+      bestAcceptedCtcPaise:
+        ctcPaise !== null && (best === null || ctcPaise > best) ? ctcPaise : best,
+    },
+  });
+}
+
 export type EligibilityRow = Prisma.StudentProfileGetPayload<{ select: typeof eligibilitySelect }>;
 
 export type FullProfile = Prisma.StudentProfileGetPayload<{ include: typeof fullProfile }>;

@@ -174,6 +174,20 @@ describe('apply', () => {
     expect(details.reasons.map((r) => r.code)).toEqual(['CGPA_TOO_LOW', 'BATCH_NOT_ALLOWED']);
   });
 
+  it('applies the placement policy to offers already accepted', async () => {
+    const { apply, profile } = await student(collegeA);
+    // The default policy allows one offer.
+    await unscopedPrisma.studentProfile.update({
+      where: { id: profile.id },
+      data: { placementStatus: 'PLACED', acceptedOfferCount: 1, bestAcceptedCtcPaise: 60_000_000 },
+    });
+    const res = await apply((await role(collegeA)).jobProfileId);
+    expect(errorCode(res)).toBe('NOT_ELIGIBLE');
+    const details = (res.body as { error: { details: { reasons: { code: string }[] } } }).error
+      .details;
+    expect(details.reasons.map((r) => r.code)).toContain('OFFER_LIMIT_REACHED');
+  });
+
   it('needs a verified profile and email', async () => {
     const { jobProfileId } = await role(collegeA);
     const unverified = await student(collegeA, { verified: false });

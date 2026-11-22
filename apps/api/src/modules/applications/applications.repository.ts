@@ -63,6 +63,29 @@ export function createApplicationsRepository(db: TenantTx) {
 
     withEvents: (id: string) => db.application.findFirst({ where: { id }, include: withEvents }),
 
+    find: (id: string) => db.application.findFirst({ where: { id } }),
+
+    idsForStudent: async (studentId: string) =>
+      (await db.application.findMany({ where: { studentId }, select: { id: true } })).map(
+        (a) => a.id,
+      ),
+
+    idsForDrive: async (driveId: string) =>
+      (await db.application.findMany({ where: { driveId }, select: { id: true } })).map(
+        (a) => a.id,
+      ),
+
+    /** The student's applications still in the running, other than `exceptId`. */
+    openForStudent: (studentId: string, exceptId: string) =>
+      db.application.findMany({
+        where: {
+          studentId,
+          id: { not: exceptId },
+          status: { in: ['APPLIED', 'SHORTLISTED', 'IN_ROUNDS'] },
+        },
+        select: { id: true, status: true, jobProfileId: true },
+      }),
+
     /** A drive's applications (all, or the given ids) with their round results. */
     forDrive: (driveId: string, ids?: string[]) =>
       db.application.findMany({

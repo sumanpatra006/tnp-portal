@@ -5,6 +5,9 @@ import { APPLICATION_EVENTS, applicationTransition } from './application.js';
 describe('applicationTransition', () => {
   const allowed = [
     ['APPLIED', 'WITHDRAW', 'WITHDRAWN'],
+    ['APPLIED', 'AUTO_WITHDRAW', 'WITHDRAWN'],
+    ['SHORTLISTED', 'AUTO_WITHDRAW', 'WITHDRAWN'],
+    ['IN_ROUNDS', 'AUTO_WITHDRAW', 'WITHDRAWN'],
     ['APPLIED', 'SHORTLIST', 'SHORTLISTED'],
     ['APPLIED', 'REJECT', 'REJECTED'],
     ['SHORTLISTED', 'START_ROUNDS', 'IN_ROUNDS'],
