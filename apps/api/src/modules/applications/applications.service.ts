@@ -10,6 +10,7 @@ import {
 } from '@tnp/shared';
 import { AppError } from '../../utils/AppError.js';
 import type { TenantTx } from '../../utils/db.js';
+import { addOutbox } from '../../utils/outbox.js';
 import type { DrivesService } from '../drives/index.js';
 import type { SettingsService } from '../institutions/settings.service.js';
 import type { ResumeService } from '../resume/resume.service.js';
@@ -112,6 +113,13 @@ export function createApplicationsService(deps: {
           throw new AppError('INVALID_TRANSITION', 409, 'An application changed meanwhile.');
         }
       }
+      await addOutbox(
+        tx,
+        items.map((item) => ({
+          type: 'APPLICATION_STATUS_CHANGED' as const,
+          payload: { applicationId: item.id, status: 'WITHDRAWN' },
+        })),
+      );
     },
 
     /**

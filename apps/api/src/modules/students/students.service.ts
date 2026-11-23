@@ -96,6 +96,7 @@ const academicData = (i: AcademicRecordInput) => ({
 /** A student's own profile. Every method works on the signed-in student's profile only. */
 const forEligibility = (r: EligibilityRow) => ({
   id: r.id,
+  userId: r.userId,
   placementStatus: r.placementStatus,
   verified: r.verificationStatus === 'VERIFIED',
   emailVerified: r.user.emailVerifiedAt !== null,

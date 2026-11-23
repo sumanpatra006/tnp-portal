@@ -1,14 +1,17 @@
 import { forTenant, unscopedPrisma } from '@tnp/db';
-import { OFFER_JOB_NAMES } from '@tnp/shared';
+import { OFFER_JOB_NAMES, toOutboxRow } from '@tnp/shared';
 import type { Job } from 'bullmq';
 import type { Logger } from 'pino';
 
 export const EXPIRE_EVERY_MS = 15 * 60_000;
+/** A student is reminded this long before an offer's accept-by time. */
+export const REMIND_BEFORE_MS = 24 * 3_600_000;
 
 /**
- * Expires every ISSUED offer past its accept-by time, across colleges, with a history row each.
- * Each move is guarded on status and time, so running it twice (or alongside a student's answer)
- * changes nothing more.
+ * Expires every ISSUED offer past its accept-by time, across colleges, with a history row each,
+ * and queues a reminder for those that expire within a day. Each move is guarded on status and
+ * time, so running it twice (or alongside a student's answer) changes nothing more; a reminder
+ * is added once per offer.
  */
 export function createOffersProcessor(deps: { logger: Logger; now?: () => Date }) {
   const now = deps.now ?? (() => new Date());
@@ -45,5 +48,26 @@ export function createOffersProcessor(deps: { logger: Logger; now?: () => Date }
       });
     }
     if (expired > 0) deps.logger.info({ expired }, 'offers expired');
+
+    const expiring = await unscopedPrisma.offer.findMany({
+      where: {
+        status: 'ISSUED',
+        acceptBy: { gt: at, lte: new Date(at.getTime() + REMIND_BEFORE_MS) },
+      },
+      select: { id: true, institutionId: true },
+    });
+    for (const offer of expiring) {
+      // The dedupe key makes this a no-op after the first reminder.
+      await forTenant(offer.institutionId).outboxEvent.createMany({
+        data: [
+          toOutboxRow({
+            type: 'OFFER_EXPIRING',
+            payload: { offerId: offer.id },
+            dedupeKey: `offer-expiring:${offer.id}`,
+          }),
+        ] as { type: string; payload: object; dedupeKey: string | null; institutionId: string }[],
+        skipDuplicates: true,
+      });
+    }
   };
 }

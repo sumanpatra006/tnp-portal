@@ -14,6 +14,7 @@ import {
 } from '@tnp/shared';
 import { AppError } from '../../utils/AppError.js';
 import type { TenantTx } from '../../utils/db.js';
+import { addOutbox } from '../../utils/outbox.js';
 import type { AuditService } from '../audit/index.js';
 import type { DrivesService } from '../drives/index.js';
 import type { ImportsService, UploadedFile } from '../imports/index.js';
@@ -206,6 +207,13 @@ export function createRoundsService(deps: {
       await db.$transaction(
         async (tx) => {
           await apply(tx, todo, { roundId, outcome, remarks: remarks ?? null }, actor.id, note);
+          await addOutbox(
+            tx,
+            todo.map((t) => ({
+              type: 'ROUND_RESULT' as const,
+              payload: { applicationId: t.id, roundId, outcome },
+            })),
+          );
           if (todo.length > 0) {
             await repo(tx).audit(
               deps.audit.record({

@@ -1,5 +1,12 @@
 import type { Prisma, TenantPrisma } from '@tnp/db';
-import type { DriveQuery, DriveStatus, JobProfileInput, RoundInput } from '@tnp/shared';
+import type {
+  DriveQuery,
+  DriveStatus,
+  JobProfileInput,
+  OutboxEventInput,
+  RoundInput,
+} from '@tnp/shared';
+import { addOutbox } from '../../utils/outbox.js';
 
 type AuditRow = Prisma.AuditLogUncheckedCreateInput;
 import type { TenantTx as Tx } from '../../utils/db.js';
@@ -258,6 +265,7 @@ export function createDrivesRepository(db: TenantPrisma) {
       event: string,
       actorId: string | null,
       audit?: (before: unknown) => AuditRow,
+      outbox: OutboxEventInput[] = [],
     ) =>
       db.$transaction(async (tx) => {
         const before = await tx.drive.findFirst({ where: { id } });
@@ -270,6 +278,7 @@ export function createDrivesRepository(db: TenantPrisma) {
           data: owned({ driveId: id, event, fromStatus: from, toStatus: to, actorId }),
         });
         if (audit) await tx.auditLog.create({ data: audit(before) });
+        await addOutbox(tx, outbox);
         return await find(id, tx);
       }),
   };

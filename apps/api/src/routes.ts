@@ -21,6 +21,7 @@ import { createCompaniesModule } from './modules/companies/index.js';
 import { createDrivesModule } from './modules/drives/index.js';
 import { createResumeModule } from './modules/resume/index.js';
 import { createApplicationsModule } from './modules/applications/index.js';
+import { createNotificationsModule } from './modules/notifications/index.js';
 import { createOffersModule } from './modules/offers/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
@@ -130,6 +131,7 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   });
   router.use('/me/offers', offers.router);
   router.use(offers.staffRouter);
+  router.use('/me', createNotificationsModule(auth).router);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   return { api: router, webhooks: billing.webhooks };

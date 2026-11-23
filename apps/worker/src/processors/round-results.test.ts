@@ -159,6 +159,14 @@ describe('round results import', () => {
       [applications[0], 'QUALIFIED', 'Good', 'staff-1'],
       [applications[1], 'REJECTED', null, 'staff-1'],
     ]);
+    // Each recorded result is queued for the student's notification, in the same transaction.
+    const told = await unscopedPrisma.outboxEvent.findMany({ where: { type: 'ROUND_RESULT' } });
+    expect(told.map((e) => e.payload)).toEqual(
+      expect.arrayContaining([
+        { applicationId: applications[0], roundId: rounds[0], outcome: 'QUALIFIED' },
+        { applicationId: applications[1], roundId: rounds[0], outcome: 'REJECTED' },
+      ]),
+    );
   });
 
   it('selects through the final round, and does not record twice', async () => {

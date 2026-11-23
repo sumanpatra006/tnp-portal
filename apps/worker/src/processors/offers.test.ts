@@ -88,6 +88,28 @@ describe('offer expiry', () => {
     expect(await state(answered.id)).toEqual({ status: 'ACCEPTED', events: [] });
   });
 
+  it('queues one reminder for an offer that expires within a day', async () => {
+    const soon = await offer(new Date(NOW.getTime() + 10 * 3_600_000));
+    const far = await offer(new Date(NOW.getTime() + 3 * 24 * 3_600_000));
+    const gone = await offer(new Date(NOW.getTime() - 60_000));
+
+    await run(job);
+    await run(job);
+
+    const reminders = (
+      await unscopedPrisma.outboxEvent.findMany({
+        where: { institutionId, type: 'OFFER_EXPIRING' },
+      })
+    ).filter((e) =>
+      [soon.id, far.id, gone.id].includes((e.payload as { offerId: string }).offerId),
+    );
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]).toMatchObject({
+      payload: { offerId: soon.id },
+      dedupeKey: `offer-expiring:${soon.id}`,
+    });
+  });
+
   it('skips unknown job names', async () => {
     await expect(run({ ...job, name: 'mystery' } as Job)).resolves.toBeUndefined();
   });

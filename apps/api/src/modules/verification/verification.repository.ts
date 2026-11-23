@@ -1,5 +1,6 @@
 import type { Prisma, TenantPrisma, VerificationStatus } from '@tnp/db';
-import type { VerificationQueueQuery } from '@tnp/shared';
+import type { OutboxEventInput, VerificationQueueQuery } from '@tnp/shared';
+import { addOutbox } from '../../utils/outbox.js';
 
 type AuditRow = Prisma.AuditLogUncheckedCreateInput;
 type Tx = Parameters<Parameters<TenantPrisma['$transaction']>[0]>[0];
@@ -22,6 +23,8 @@ export type Move = {
   /** Extra profile fields written with the status. */
   data?: Prisma.StudentProfileUncheckedUpdateManyInput;
   audit?: AuditRow;
+  /** Added to the outbox in the same transaction, so it exists only if the move does. */
+  outbox?: OutboxEventInput;
 };
 
 /**
@@ -44,6 +47,7 @@ async function move(tx: Tx, m: Move) {
     } as Prisma.VerificationEventUncheckedCreateInput,
   });
   if (m.audit) await tx.auditLog.create({ data: m.audit });
+  if (m.outbox) await addOutbox(tx, m.outbox);
   return true;
 }
 

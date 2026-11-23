@@ -8,6 +8,7 @@ import {
 } from '@tnp/shared';
 import type { Storage } from '../../config/storage.js';
 import { AppError } from '../../utils/AppError.js';
+import { addOutbox } from '../../utils/outbox.js';
 import type { ApplicationsService } from '../applications/index.js';
 import type { AuditService } from '../audit/index.js';
 import type { DrivesService } from '../drives/index.js';
@@ -157,6 +158,7 @@ export function createOffersService(deps: {
             issuedById: actor.id,
           });
           await repo(tx).audit(record(actor, 'offer.issue', created.id, input));
+          await addOutbox(tx, { type: 'OFFER_ISSUED', payload: { offerId: created.id } });
           return created;
         });
         return toOffer(offer);

@@ -139,6 +139,17 @@ describe('the full flow', () => {
       'SUBMITTED>VERIFIED',
     ]);
     expect(await auditActions(id)).toEqual(['student.request_changes', 'student.verify']);
+
+    // The student is told of each outcome through the outbox, in the same transaction.
+    const outbox = await unscopedPrisma.outboxEvent.findMany({
+      where: {
+        institutionId: collegeA.id,
+        type: { in: ['PROFILE_VERIFIED', 'PROFILE_CHANGES_REQUESTED'] },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const mine = outbox.filter((e) => (e.payload as { userId: string }).userId === student.user.id);
+    expect(mine.map((e) => e.type)).toEqual(['PROFILE_CHANGES_REQUESTED', 'PROFILE_VERIFIED']);
   });
 });
 

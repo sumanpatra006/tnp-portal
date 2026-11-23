@@ -7,6 +7,7 @@ import { createMailer } from './mailer.js';
 import { createBillingProcessor } from './processors/billing.js';
 import { createDriveProcessor } from './processors/drive.js';
 import { createOffersProcessor, EXPIRE_EVERY_MS } from './processors/offers.js';
+import { createOutboxPoller } from './processors/outbox.js';
 import { createPdfProcessor } from './processors/pdf.js';
 import { createImportProcessor } from './processors/import.js';
 import { createStorage } from './storage.js';
@@ -75,6 +76,8 @@ for (const worker of workers) {
   worker.on('failed', (job, err) => logger.error({ jobId: job?.id, err }, 'job failed'));
   worker.on('error', (err) => logger.error({ err }, 'worker error'));
 }
+const outbox = createOutboxPoller({ logger });
+outbox.start();
 logger.info('worker started');
 
 let shuttingDown = false;
@@ -82,7 +85,7 @@ async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'shutting down');
-  await Promise.all(workers.map((w) => w.close()));
+  await Promise.all([outbox.stop(), ...workers.map((w) => w.close())]);
   await Promise.all([systemQueue.close(), billingQueue.close(), offersQueue.close()]);
   await connection.quit();
   process.exit(0);

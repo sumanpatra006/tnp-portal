@@ -340,6 +340,7 @@ describe('eligible count', () => {
         passingYear: 2021,
       },
     });
+    return user;
   }
 
   it('counts verified students who meet the rules, with the reasons others do not', async () => {
@@ -362,6 +363,28 @@ describe('eligible count', () => {
         { code: 'OPTED_OUT', count: 1 },
       ],
     });
+  });
+
+  it('queues one notification for each eligible student when the drive is published', async () => {
+    const fits = await verifiedStudent(collegeB, { cgpa: '8.50', tenth: 88 });
+    const alsoFits = await verifiedStudent(collegeB, { cgpa: '7.20', tenth: 72 });
+    const tooLow = await verifiedStudent(collegeB, { cgpa: '5.00', tenth: 50 });
+    const { browser } = await staff(collegeB);
+    const { id } = await createDrive(browser, complete(collegeB));
+
+    // A draft tells nobody.
+    const driveEvents = () =>
+      unscopedPrisma.outboxEvent
+        .findMany({ where: { institutionId: collegeB.id, type: 'DRIVE_PUBLISHED' } })
+        .then((rows) => rows.filter((r) => (r.payload as { driveId: string }).driveId === id));
+    expect(await driveEvents()).toHaveLength(0);
+
+    expect((await browser.send('post', `${D}/${id}/publish`)).status).toBe(200);
+    const told = (await driveEvents()).map((e) => (e.payload as { userId: string }).userId);
+    expect(told).toContain(fits.id);
+    expect(told).toContain(alsoFits.id);
+    expect(told).not.toContain(tooLow.id);
+    expect(new Set(told).size).toBe(told.length);
   });
 });
 

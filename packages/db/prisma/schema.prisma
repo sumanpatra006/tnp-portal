@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
   previewFeatures = ["relationJoins"]
 }
 
@@ -46,36 +46,39 @@ model Institution {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  users              User[]
-  departments        Department[]
-  studentAllowlist   StudentAllowlist[]
-  importJobs         ImportJob[]
-  policy             PlacementPolicy?
-  subscription       Subscription?
-  invoices           Invoice[]
-  studentProfiles    StudentProfile[]
-  academicRecords    AcademicRecord[]
-  documents          Document[]
-  experiences        Experience[]
-  projects           Project[]
-  activities         Activity[]
-  certifications     Certification[]
-  changeRequests     ChangeRequest[]
-  resumeFiles        ResumeFile[]
-  uploads            Upload[]
-  verificationEvents VerificationEvent[]
-  companies          Company[]
-  companyContacts    CompanyContact[]
-  drives             Drive[]
-  jobProfiles        JobProfile[]
-  rounds             Round[]
-  driveEvents        DriveEvent[]
-  applications       Application[]
-  applicationEvents  ApplicationEvent[]
-  roundResults       RoundResult[]
-  offers             Offer[]
-  offerEvents        OfferEvent[]
-  resumeSnapshots    ResumeSnapshot[]
+  users                   User[]
+  departments             Department[]
+  studentAllowlist        StudentAllowlist[]
+  importJobs              ImportJob[]
+  policy                  PlacementPolicy?
+  subscription            Subscription?
+  invoices                Invoice[]
+  studentProfiles         StudentProfile[]
+  academicRecords         AcademicRecord[]
+  documents               Document[]
+  experiences             Experience[]
+  projects                Project[]
+  activities              Activity[]
+  certifications          Certification[]
+  changeRequests          ChangeRequest[]
+  resumeFiles             ResumeFile[]
+  uploads                 Upload[]
+  verificationEvents      VerificationEvent[]
+  companies               Company[]
+  companyContacts         CompanyContact[]
+  drives                  Drive[]
+  jobProfiles             JobProfile[]
+  rounds                  Round[]
+  driveEvents             DriveEvent[]
+  applications            Application[]
+  applicationEvents       ApplicationEvent[]
+  roundResults            RoundResult[]
+  offers                  Offer[]
+  offerEvents             OfferEvent[]
+  resumeSnapshots         ResumeSnapshot[]
+  outboxEvents            OutboxEvent[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@map("institutions")
 }
@@ -108,10 +111,12 @@ model User {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  refreshTokens      RefreshToken[]
-  verificationTokens VerificationToken[]
-  recoveryCodes      RecoveryCode[]
-  studentProfile     StudentProfile?
+  refreshTokens           RefreshToken[]
+  verificationTokens      VerificationToken[]
+  recoveryCodes           RecoveryCode[]
+  studentProfile          StudentProfile?
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@unique([institutionId, email])
   @@index([institutionId, role])
@@ -1101,4 +1106,63 @@ model OfferEvent {
   @@index([offerId, createdAt])
   @@index([institutionId])
   @@map("offer_events")
+}
+
+/// A side effect (a notification, an email) recorded in the same transaction as the change that
+/// caused it. The worker delivers it after commit, once.
+model OutboxEvent {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  type          String
+  payload       Json
+  /// Adding the same key twice keeps one event, so a retried job cannot notify twice.
+  dedupeKey     String?
+  attempts      Int         @default(0)
+  lastError     String?
+  createdAt     DateTime    @default(now())
+  processedAt   DateTime?
+
+  @@unique([institutionId, dedupeKey])
+  @@index([processedAt, createdAt])
+  @@map("outbox_events")
+}
+
+/// One in-app notification for one user.
+model Notification {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// One of NOTIFICATION_TYPES in @tnp/shared.
+  type          String
+  title         String
+  body          String?
+  /// An app path such as /student/offers/abc.
+  link          String?
+  readAt        DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@index([institutionId])
+  @@map("notifications")
+}
+
+/// A user's choice of channels for one notification type; no row means the type's default.
+model NotificationPreference {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String
+  email         Boolean
+  inApp         Boolean
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([userId, type])
+  @@index([institutionId])
+  @@map("notification_preferences")
 }

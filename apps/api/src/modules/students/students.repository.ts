@@ -39,6 +39,7 @@ const eligibilitySelect = {
   activeBacklogs: true,
   totalBacklogs: true,
   gapYears: true,
+  userId: true,
   placementStatus: true,
   verificationStatus: true,
   acceptedOfferCount: true,

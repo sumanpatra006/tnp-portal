@@ -45,7 +45,7 @@ const expected: Record<(typeof ROLES)[number], Permission[]> = {
     'application:manage',
     'email:send',
   ],
-  STUDENT: ['profile:self', 'application:self'],
+  STUDENT: ['profile:self', 'application:self', 'notification:self'],
   RECRUITER: ['recruiter:drive'],
 };
 

@@ -6,6 +6,7 @@ import {
   outcomeEvents,
   ROUND_RESULT_COLUMNS,
   roundResultRowSchema,
+  toOutboxRow,
   type ApplicationEventName,
   type ApplicationStatus,
   type ImportRowError,
@@ -251,6 +252,17 @@ export async function confirmRoundResults(db: TenantPrisma, job: ImportJob, stor
           });
         }
       }
+      await tx.outboxEvent.createMany({
+        data: valid.map((v) =>
+          owned(
+            toOutboxRow({
+              type: 'ROUND_RESULT',
+              payload: { applicationId: v.applicationId, roundId, outcome: v.outcome },
+            }),
+          ),
+        ),
+        skipDuplicates: true,
+      });
       await tx.importJob.update({
         where: { id: job.id },
         data: { status: 'DONE', validRows: valid.length },

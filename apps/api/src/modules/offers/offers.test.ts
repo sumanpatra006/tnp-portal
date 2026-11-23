@@ -119,6 +119,13 @@ describe('issuing offers', () => {
     expect(
       await unscopedPrisma.auditLog.count({ where: { action: 'offer.issue', actorId: user.id } }),
     ).toBe(1);
+    // The failed second attempt left no second event.
+    const issued = await unscopedPrisma.outboxEvent.findMany({
+      where: { institutionId: collegeA.id, type: 'OFFER_ISSUED' },
+    });
+    expect(
+      issued.filter((e) => (e.payload as { offerId: string }).offerId === offerOf(res).id),
+    ).toHaveLength(1);
   });
 
   it('refuses applicants not selected, a past accept-by and someone else’s letter', async () => {
@@ -189,6 +196,13 @@ describe('answering offers', () => {
       where: { applicationId: sameTier },
     });
     expect(withdrawal).toMatchObject({ event: 'AUTO_WITHDRAW', fromStatus: 'IN_ROUNDS' });
+    const told = await unscopedPrisma.outboxEvent.findMany({
+      where: { institutionId: collegeA.id, type: 'APPLICATION_STATUS_CHANGED' },
+    });
+    expect(told.map((e) => e.payload)).toContainEqual({
+      applicationId: sameTier,
+      status: 'WITHDRAWN',
+    });
 
     expect(errorCode(await s.browser.send('post', `/api/v1/me/offers/${id}/accept`))).toBe(
       'INVALID_TRANSITION',

@@ -18,8 +18,6 @@ import {
 
 type Actor = { id: string; institutionId: string | null };
 type Db = TenantPrisma;
-/** Stand-in until the notification service exists: who to tell, and what about. */
-export type Notify = (n: { userId: string; type: string }) => void;
 
 const notFound = (what: string) => new AppError('NOT_FOUND', 404, `${what} not found.`);
 const movedOn = () =>
@@ -80,7 +78,6 @@ function toColumns(changes: Record<string, { to: unknown }>) {
 export function createVerificationService(deps: {
   audit: Pick<AuditService, 'record'>;
   settings: Pick<SettingsService, 'institution'>;
-  notify: Notify;
 }) {
   const repo = createVerificationRepository;
   const record = (
@@ -126,6 +123,7 @@ export function createVerificationService(deps: {
         to,
         actorId: actor.id,
         data: { verifiedById: actor.id, verifiedAt: new Date() },
+        outbox: { type: 'PROFILE_VERIFIED', payload: { userId: p.userId } },
         audit: record(
           actor,
           'student.verify',
@@ -138,7 +136,6 @@ export function createVerificationService(deps: {
       (docId) => record(actor, 'document.verify', 'Document', docId),
     );
     if (!ok) throw movedOn();
-    deps.notify({ userId: p.userId, type: 'PROFILE_VERIFIED' });
     return { id, verificationStatus: to };
   };
 
@@ -149,7 +146,7 @@ export function createVerificationService(deps: {
     docId: string,
     rejectionReason: string | null,
   ) => {
-    const p = await profile(db, studentId);
+    await profile(db, studentId);
     const doc = await repo(db).document(studentId, docId);
     if (!doc || doc.deletedAt) throw notFound('Document');
     if (doc.status !== 'PENDING') {
@@ -169,7 +166,6 @@ export function createVerificationService(deps: {
       ),
     );
     if (!ok) throw movedOn();
-    deps.notify({ userId: p.userId, type: `DOCUMENT_${status}` });
     return { id: docId, status };
   };
 
@@ -223,8 +219,6 @@ export function createVerificationService(deps: {
       if (err instanceof MovedOnError) throw movedOn();
       throw err;
     }
-    const student = await profile(db, cr.studentId);
-    deps.notify({ userId: student.userId, type: `CHANGE_REQUEST_${status}` });
     return { id, status };
   };
 
@@ -360,6 +354,7 @@ export function createVerificationService(deps: {
         to,
         actorId: actor.id,
         note: comment,
+        outbox: { type: 'PROFILE_CHANGES_REQUESTED', payload: { userId: p.userId } },
         audit: record(
           actor,
           'student.request_changes',
@@ -373,7 +368,6 @@ export function createVerificationService(deps: {
         ),
       });
       if (!ok) throw movedOn();
-      deps.notify({ userId: p.userId, type: 'PROFILE_CHANGES_REQUESTED' });
       return { id, verificationStatus: to };
     },
 

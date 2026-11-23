@@ -126,6 +126,15 @@ describe('round results', () => {
       ['SELECT', 'SELECTED', 'HR interview: qualified'],
     ]);
     expect(history.every((e) => e.actorId === user.id)).toBe(true);
+    // One ROUND_RESULT per recorded result, for the student to be told.
+    const told = await unscopedPrisma.outboxEvent.findMany({
+      where: { institutionId: collegeA.id, type: 'ROUND_RESULT' },
+    });
+    const forA = told.filter((e) => (e.payload as { applicationId: string }).applicationId === a);
+    expect(forA.map((e) => (e.payload as { outcome: string }).outcome)).toEqual([
+      'QUALIFIED',
+      'QUALIFIED',
+    ]);
 
     // Out of the running, already recorded, or not in the round yet.
     expect(result(await record(r2, [x, a], 'QUALIFIED')).skipped).toEqual([

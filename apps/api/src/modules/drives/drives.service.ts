@@ -17,6 +17,7 @@ import {
   type DriveStatus,
   type EligibilityReasonCode,
   type EligibleCount,
+  type OutboxEventInput,
   type Paginated,
   type StudentDriveDto,
   type StudentDriveListItem,
@@ -95,6 +96,23 @@ export function createDrivesService(deps: {
         before,
         after,
       });
+
+  /** Every verified student with the drive's eligibility result for them. */
+  const evaluatePool = async (db: TenantPrisma, drive: ReturnType<typeof toDrive>) => {
+    const [policy, pool] = await Promise.all([
+      deps.settings.policy(db),
+      deps.students.eligibilityPool(db),
+    ]);
+    const ctc = driveCtcPaise(drive.jobProfiles);
+    return pool.map((student) => ({
+      student,
+      result: evaluateEligibility(student.profile, drive.eligibility, policy, {
+        placementStatus: student.placementStatus,
+        ...student.placement,
+        driveCtcPaise: ctc,
+      }),
+    }));
+  };
 
   const load = async (db: TenantPrisma, id: string) => {
     const row = await repo(db).find(id);
@@ -450,8 +468,25 @@ export function createDrivesService(deps: {
           });
         }
       }
-      const row = await repo(db).transition(id, current.status, to, event, actor.id, (before) =>
-        record(actor, `drive.${event.toLowerCase()}`, id)(before, { status: to }),
+      // Each eligible student is told in the same transaction that publishes the drive.
+      const told: OutboxEventInput[] =
+        event === 'PUBLISH'
+          ? (await evaluatePool(db, toDrive(current)))
+              .filter(({ result }) => result.eligible)
+              .map(({ student }) => ({
+                type: 'DRIVE_PUBLISHED' as const,
+                payload: { driveId: id, userId: student.userId },
+                dedupeKey: `drive-published:${id}:${student.userId}`,
+              }))
+          : [];
+      const row = await repo(db).transition(
+        id,
+        current.status,
+        to,
+        event,
+        actor.id,
+        (before) => record(actor, `drive.${event.toLowerCase()}`, id)(before, { status: to }),
+        told,
       );
       if (!row) throw moved();
       if (event === 'PUBLISH') await schedule(row);
@@ -461,19 +496,10 @@ export function createDrivesService(deps: {
     /** How many verified students pass the drive's rules, and the most common reasons not. */
     async eligibleCount(db: TenantPrisma, id: string): Promise<EligibleCount> {
       const drive = toDrive(await load(db, id));
-      const [policy, pool] = await Promise.all([
-        deps.settings.policy(db),
-        deps.students.eligibilityPool(db),
-      ]);
-      const ctc = driveCtcPaise(drive.jobProfiles);
+      const pool = await evaluatePool(db, drive);
       const counts = new Map<EligibilityReasonCode, number>();
       let eligible = 0;
-      for (const student of pool) {
-        const result = evaluateEligibility(student.profile, drive.eligibility, policy, {
-          placementStatus: student.placementStatus,
-          ...student.placement,
-          driveCtcPaise: ctc,
-        });
+      for (const { result } of pool) {
         if (result.eligible) eligible += 1;
         for (const r of result.reasons) counts.set(r.code, (counts.get(r.code) ?? 0) + 1);
       }
