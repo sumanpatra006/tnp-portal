@@ -1,6 +1,8 @@
 import {
   QUEUES,
   type BillingJobPayload,
+  type DeliveryEvent,
+  type EmailJob,
   type DriveJobPayload,
   type FileJobPayload,
   type ImportJobPayload,
@@ -16,6 +18,7 @@ export type ImportQueue = JobQueue<ImportJobPayload>;
 export type BillingQueue = JobQueue<BillingJobPayload>;
 export type FileQueue = JobQueue<FileJobPayload>;
 export type ResumeQueue = JobQueue<ResumeJobPayload>;
+export type EmailQueue = JobQueue<EmailJob | DeliveryEvent>;
 export type DriveQueue = {
   /** Runs `delayMs` from now; a second add with the same `jobId` is ignored. */
   add: (name: string, payload: DriveJobPayload, jobId: string, delayMs: number) => Promise<void>;
@@ -55,12 +58,14 @@ export function createQueues(redisUrl: string) {
   const files = open<FileJobPayload>(QUEUES.pdf);
   const drives = open<DriveJobPayload>(QUEUES.drive);
   const resumes = open<ResumeJobPayload>(QUEUES.pdf);
+  const emails = open<EmailJob | DeliveryEvent>(QUEUES.email);
   return {
     importQueue: imports.jobs,
     billingQueue: billing.jobs,
     fileQueue: files.jobs,
     driveQueue: drives.jobs,
     resumeQueue: resumes.jobs,
+    emailQueue: emails.jobs,
     close: () =>
       Promise.all([
         imports.close(),
@@ -68,6 +73,7 @@ export function createQueues(redisUrl: string) {
         files.close(),
         drives.close(),
         resumes.close(),
+        emails.close(),
       ]),
   };
 }

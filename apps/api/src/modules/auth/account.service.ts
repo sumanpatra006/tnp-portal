@@ -79,9 +79,9 @@ export function createAccountService({
     const token = await issue(user.id, 'EMAIL_VERIFY', EMAIL_VERIFY_TTL_MS);
     background(() =>
       mailer.send({
+        template: 'verify-email',
         to: user.email,
-        subject: 'Verify your email address',
-        text: `Open this link to verify your email address:\n\n${link('/verify-email', token)}\n\nThe link expires in 24 hours. If you did not ask for it, ignore this email.`,
+        data: { url: link('/verify-email', token) },
       }),
     );
   };
@@ -149,9 +149,9 @@ export function createAccountService({
       background(async () => {
         const token = await issue(user.id, 'PASSWORD_RESET', PASSWORD_RESET_TTL_MS);
         await mailer.send({
+          template: 'reset-password',
           to: user.email,
-          subject: 'Reset your password',
-          text: `Open this link to choose a new password:\n\n${link('/reset-password', token)}\n\nThe link expires in 30 minutes and signs you out everywhere. If you did not ask for it, ignore this email.`,
+          data: { url: link('/reset-password', token) },
         });
       });
     },
@@ -178,15 +178,13 @@ export function createAccountService({
       const token = await issue(user.id, 'INVITE', INVITE_TTL_MS);
       background(() =>
         mailer.send({
+          template: 'invite',
           to: user.email,
-          subject: `You are invited to ${institutionName} on the T&P Portal`,
-          text: `Hello ${user.name},
-
-You have been invited to the ${institutionName} placement portal. Open this link to set your password:
-
-${new URL(`/invite/${token}`, webOrigin).href}
-
-The link expires in 7 days.`,
+          data: {
+            name: user.name,
+            institutionName,
+            url: new URL(`/invite/${token}`, webOrigin).href,
+          },
         }),
       );
     },

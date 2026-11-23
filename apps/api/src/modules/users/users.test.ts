@@ -6,6 +6,7 @@ import {
   createTestApp,
   errorCode,
   tokenIn,
+  urlIn,
   useColleges,
   WEB_ORIGIN,
 } from '../../test/harness.js';
@@ -37,7 +38,7 @@ describe('staff invites', () => {
     expect(res.body).toMatchObject({ user: { email, role: 'TNP_STAFF', status: 'INVITED' } });
 
     const mail = await mailTo(email);
-    expect(mail?.text).toContain(`${WEB_ORIGIN}/invite/`);
+    expect(urlIn(mail)).toContain(`${WEB_ORIGIN}/invite/`);
     const token = tokenIn(mail);
 
     const invitee = new Browser(app);

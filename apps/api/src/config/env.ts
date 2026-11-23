@@ -28,8 +28,6 @@ const envSchema = z
       .base64()
       .transform((v) => Buffer.from(v, 'base64'))
       .refine((key) => key.length === 32, 'must be 32 bytes, base64-encoded'),
-    SMTP_URL: z.url({ protocol: /^smtps?$/ }).default('smtp://localhost:1025'),
-    MAIL_FROM: z.string().min(3).default('T&P Portal <no-reply@localhost>'),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -52,6 +50,8 @@ const envSchema = z
     RAZORPAY_KEY_ID: z.string().min(1).optional(),
     RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().min(16).optional(),
+    /** Resend's Svix signing secret (whsec_...). Unset: delivery reports are refused. */
+    RESEND_WEBHOOK_SECRET: z.string().min(16).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {

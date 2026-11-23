@@ -43,17 +43,10 @@ describe('POST /public/leads', () => {
       source: 'contact',
     });
     await expect
-      .poll(() => mails.find((m) => m.to === SALES_EMAIL && m.text.includes(body.email)))
-      .toBeTruthy();
-  });
-
-  it('keeps line breaks out of the notification subject', async () => {
-    const body = lead({ collegeName: 'Demo College\r\nBcc: victim@example.test' });
-    expect((await submit(visitor(), body)).status).toBe(204);
-
-    await expect
-      .poll(() => mails.find((m) => m.text.includes(body.email))?.subject)
-      .toBe('Demo request: Demo College Bcc: victim@example.test');
+      .poll(() => mails.find((m) => m.to === SALES_EMAIL && m.template === 'demo-request'))
+      .toMatchObject({
+        data: { email: body.email, collegeName: body.collegeName, phone: '+91 98765 43210' },
+      });
   });
 
   it('rejects a request whose Turnstile token does not verify', async () => {

@@ -3,7 +3,7 @@ import { BILLING_JOB_NAMES, billingJobPayloadSchema, GRACE_DAYS, hasPermission }
 import type { Job } from 'bullmq';
 import type { Logger } from 'pino';
 import { z } from 'zod';
-import type { Mailer } from '../mailer.js';
+import type { EmailQueue } from './email.js';
 
 const DAY_MS = 86_400_000;
 
@@ -48,7 +48,7 @@ type RazorpayEvent = z.infer<typeof razorpayEventSchema>;
  * READ_ONLY. The admins get an email at each step.
  */
 export function createBillingProcessor(deps: {
-  mailer: Mailer;
+  email: EmailQueue;
   logger: Logger;
   webOrigin: string;
   now?: () => Date;
@@ -56,22 +56,26 @@ export function createBillingProcessor(deps: {
   const now = deps.now ?? (() => new Date());
   const billingLink = new URL('/tnp/settings/billing', deps.webOrigin).href;
 
-  const emailAdmins = async (institutionId: string, subject: string, text: string) => {
+  const emailAdmins = async (institutionId: string, stage: 'PAST_DUE' | 'READ_ONLY') => {
     const staff = await forTenant(institutionId).user.findMany({
       where: { status: 'ACTIVE' },
-      select: { email: true, role: true },
+      select: { id: true, email: true, role: true },
     });
+    const day = now().toISOString().slice(0, 10);
     for (const user of staff.filter((u) => hasPermission(u.role, 'institution:manage'))) {
-      await deps.mailer.send({ to: user.email, subject, text });
+      await deps.email.add(
+        {
+          template: 'dunning',
+          to: user.email,
+          institutionId,
+          data: { stage, graceDays: GRACE_DAYS, url: billingLink },
+        },
+        `dunning-${stage}-${institutionId}-${user.id}-${day}`,
+      );
     }
   };
 
-  const pastDueMail = (institutionId: string) =>
-    emailAdmins(
-      institutionId,
-      'Your T&P Portal payment did not go through',
-      `The latest payment for your college's T&P Portal plan failed. Everything keeps working for ${GRACE_DAYS} days; after that the portal becomes read-only until the payment goes through.\n\nCheck your payment details: ${billingLink}`,
-    );
+  const pastDueMail = (institutionId: string) => emailAdmins(institutionId, 'PAST_DUE');
 
   async function applyEvent(event: RazorpayEvent) {
     const providerId =
@@ -163,11 +167,7 @@ export function createBillingProcessor(deps: {
         data: { status: 'READ_ONLY' },
       });
       if (count === 0) continue;
-      await emailAdmins(
-        institutionId,
-        'Your T&P Portal is now read-only',
-        `The payment for your college's T&P Portal plan is still outstanding after ${GRACE_DAYS} days, so the portal is now read-only: everyone can still see the data, but nothing can be changed.\n\nRenew the plan to switch everything back on: ${billingLink}`,
-      );
+      await emailAdmins(institutionId, 'READ_ONLY');
     }
   }
 

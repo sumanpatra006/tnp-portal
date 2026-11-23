@@ -37,20 +37,19 @@ export function createLeadsService(deps: {
       const { turnstileToken: _token, website: _website, ...lead } = input;
       await deps.repo.create(lead);
 
+      // The template keeps visitor text out of the subject's line breaks and out of the markup.
       void deps.mailer.send({
+        template: 'demo-request',
         to: deps.salesNotifyEmail,
-        // Visitor text in a header: line breaks could otherwise forge extra headers.
-        subject: `Demo request: ${lead.collegeName.replace(/[\r\n]+/g, ' ')}`,
-        text: [
-          `Name: ${lead.name}`,
-          `Email: ${lead.email}`,
-          `Phone: ${lead.phone ?? 'not given'}`,
-          `College: ${lead.collegeName}`,
-          `Role: ${ROLE_LABELS[lead.role]}`,
-          `Source: ${lead.source}`,
-          '',
-          lead.message ?? '(no message)',
-        ].join('\n'),
+        data: {
+          name: lead.name,
+          email: lead.email,
+          phone: lead.phone ?? null,
+          collegeName: lead.collegeName,
+          role: ROLE_LABELS[lead.role],
+          source: lead.source,
+          message: lead.message ?? null,
+        },
       });
     },
   };

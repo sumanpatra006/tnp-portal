@@ -26,6 +26,7 @@ export * from './statuses.js';
 export * from './domain/application.js';
 export * from './domain/drive.js';
 export * from './domain/eligibility.js';
+export * from './domain/email.js';
 export * from './domain/entitlements.js';
 export * from './domain/money.js';
 export * from './domain/notifications.js';

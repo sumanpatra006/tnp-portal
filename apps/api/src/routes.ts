@@ -4,6 +4,7 @@ import type { Mailer } from './config/mailer.js';
 import type {
   BillingQueue,
   DriveQueue,
+  EmailQueue,
   FileQueue,
   ImportQueue,
   ResumeQueue,
@@ -19,6 +20,7 @@ import { createAuthModule } from './modules/auth/index.js';
 import { createBillingModule } from './modules/billing/index.js';
 import { createCompaniesModule } from './modules/companies/index.js';
 import { createDrivesModule } from './modules/drives/index.js';
+import { createEmailModule } from './modules/email/index.js';
 import { createResumeModule } from './modules/resume/index.js';
 import { createApplicationsModule } from './modules/applications/index.js';
 import { createNotificationsModule } from './modules/notifications/index.js';
@@ -45,6 +47,9 @@ export type ApiDeps = {
   fileQueue: FileQueue;
   driveQueue: DriveQueue;
   resumeQueue: ResumeQueue;
+  emailQueue: EmailQueue;
+  /** Verifies Resend's delivery reports; unset, they are refused. */
+  resendWebhookSecret?: string | undefined;
   razorpay: Razorpay;
   webOrigin: string;
   logger: Logger;
@@ -134,5 +139,8 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use('/me', createNotificationsModule(auth).router);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
-  return { api: router, webhooks: billing.webhooks };
+  const webhooks = Router();
+  webhooks.use(billing.webhooks);
+  webhooks.use(createEmailModule(deps).webhooks);
+  return { api: router, webhooks };
 }

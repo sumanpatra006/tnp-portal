@@ -6,6 +6,7 @@ import {
   createTestApp,
   errorCode,
   tokenIn,
+  urlIn,
   useColleges,
   WEB_ORIGIN,
 } from '../../test/harness.js';
@@ -85,7 +86,7 @@ describe('student registration', () => {
     expect(page.status).toBe(200);
 
     const mail = await mailTo(email);
-    expect(mail?.text).toContain(`${WEB_ORIGIN}/verify-email?token=`);
+    expect(urlIn(mail)).toContain(`${WEB_ORIGIN}/verify-email?token=`);
     const confirm = await new Browser(app).send('post', '/api/v1/auth/verify-email/confirm', {
       token: tokenIn(mail),
     });

@@ -6,6 +6,7 @@ import {
   createTestApp,
   errorCode,
   tokenIn,
+  urlIn,
   useColleges,
   WEB_ORIGIN,
 } from '../../test/harness.js';
@@ -24,7 +25,7 @@ describe('email verification', () => {
 
     expect((await browser.send('post', '/api/v1/auth/verify-email/request')).status).toBe(202);
     const mail = await mailTo(user.email);
-    expect(mail?.text).toContain(`${WEB_ORIGIN}/verify-email?token=`);
+    expect(urlIn(mail)).toContain(`${WEB_ORIGIN}/verify-email?token=`);
     const token = tokenIn(mail);
 
     const anon = new Browser(app);
@@ -83,7 +84,7 @@ describe('password reset', () => {
       expect(res.status).toBe(202);
       expect(res.text).toBe('');
     }
-    expect((await mailTo(user.email))?.text).toContain(`${WEB_ORIGIN}/reset-password?token=`);
+    expect(urlIn(await mailTo(user.email))).toContain(`${WEB_ORIGIN}/reset-password?token=`);
     expect(mails.filter((m) => m.to === user.email)).toHaveLength(1);
   });
 

@@ -3,9 +3,14 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { loadEnv } from './env.js';
-import { createMailer } from './mailer.js';
+import { createSender } from './mailer.js';
 import { createBillingProcessor } from './processors/billing.js';
 import { createDriveProcessor } from './processors/drive.js';
+import {
+  createEmailProcessor,
+  createEmailQueue,
+  createNotificationEmailer,
+} from './processors/email.js';
 import { createOffersProcessor, EXPIRE_EVERY_MS } from './processors/offers.js';
 import { createOutboxPoller } from './processors/outbox.js';
 import { createPdfProcessor } from './processors/pdf.js';
@@ -58,7 +63,9 @@ await offersQueue.upsertJobScheduler(
   { every: EXPIRE_EVERY_MS },
   { name: OFFER_JOB_NAMES.expire },
 );
-const mailer = createMailer(env.SMTP_URL, env.MAIL_FROM, logger);
+const emailQueue = new Queue(QUEUES.email, { connection });
+const email = createEmailQueue(emailQueue);
+const sender = createSender(env.SMTP_URL, env.MAIL_FROM);
 
 const workers = [
   new Worker(QUEUES.system, createSystemProcessor(logger), { connection }),
@@ -66,17 +73,19 @@ const workers = [
   new Worker(QUEUES.pdf, createPdfProcessor({ storage, logger }), { connection }),
   new Worker(QUEUES.drive, createDriveProcessor({ logger }), { connection }),
   new Worker(QUEUES.offers, createOffersProcessor({ logger }), { connection }),
-  new Worker(
-    QUEUES.billing,
-    createBillingProcessor({ mailer, logger, webOrigin: env.WEB_ORIGIN }),
-    { connection },
-  ),
+  new Worker(QUEUES.billing, createBillingProcessor({ email, logger, webOrigin: env.WEB_ORIGIN }), {
+    connection,
+  }),
+  new Worker(QUEUES.email, createEmailProcessor({ sender, logger }), { connection }),
 ];
 for (const worker of workers) {
   worker.on('failed', (job, err) => logger.error({ jobId: job?.id, err }, 'job failed'));
   worker.on('error', (err) => logger.error({ err }, 'worker error'));
 }
-const outbox = createOutboxPoller({ logger });
+const outbox = createOutboxPoller({
+  logger,
+  afterCommit: createNotificationEmailer({ queue: email, webOrigin: env.WEB_ORIGIN, logger }),
+});
 outbox.start();
 logger.info('worker started');
 
@@ -86,7 +95,12 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   logger.info({ signal }, 'shutting down');
   await Promise.all([outbox.stop(), ...workers.map((w) => w.close())]);
-  await Promise.all([systemQueue.close(), billingQueue.close(), offersQueue.close()]);
+  await Promise.all([
+    systemQueue.close(),
+    billingQueue.close(),
+    offersQueue.close(),
+    emailQueue.close(),
+  ]);
   await connection.quit();
   process.exit(0);
 }

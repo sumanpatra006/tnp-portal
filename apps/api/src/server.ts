@@ -24,7 +24,9 @@ const app = createApp({
   ...apiRoutes({
     isProduction,
     sendCommand: connections.sendCommand,
-    mailer: createMailer(env.SMTP_URL, env.MAIL_FROM, logger),
+    mailer: createMailer(queues.emailQueue, logger),
+    emailQueue: queues.emailQueue,
+    resendWebhookSecret: env.RESEND_WEBHOOK_SECRET,
     turnstile: createTurnstile(env.TURNSTILE_SECRET),
     salesNotifyEmail: env.SALES_NOTIFY_EMAIL,
     webOrigin: env.WEB_ORIGIN,

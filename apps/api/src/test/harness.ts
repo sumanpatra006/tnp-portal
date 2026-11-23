@@ -4,6 +4,8 @@ import { createTestTenant, dropTenants } from '@tnp/db/testing';
 import {
   requiresTwoFactor,
   type BillingJobPayload,
+  type DeliveryEvent,
+  type EmailJob,
   type DriveJobPayload,
   type ResumeJobPayload,
   type FileJobPayload,
@@ -30,6 +32,8 @@ export const WEB_ORIGIN = 'http://localhost:3000';
 export const TURNSTILE_PASS = 'turnstile-pass';
 export const SALES_EMAIL = 'sales@example.test';
 export const RAZORPAY_WEBHOOK_SECRET = 'test-webhook-secret-0123456789';
+/** Svix-style: "whsec_" and a base64 key. */
+export const RESEND_WEBHOOK_SECRET = `whsec_${Buffer.from('resend-test-signing-key-0123456').toString('base64')}`;
 /** The app under test encrypts TOTP secrets with this key, so tests can seed 2FA users. */
 const TOTP_KEY = randomBytes(32);
 /** Raw TOTP secrets of users made with `twoFactor: true`, by user id. */
@@ -48,6 +52,7 @@ export function createTestApp() {
   const queued: { name: string; payload: ImportJobPayload; jobId: string }[] = [];
   const billingJobs: { name: string; payload: BillingJobPayload; jobId: string }[] = [];
   const fileJobs: { name: string; payload: FileJobPayload; jobId: string }[] = [];
+  const emailJobs: { name: string; payload: EmailJob | DeliveryEvent; jobId: string }[] = [];
   const resumeJobs: { name: string; payload: ResumeJobPayload; jobId: string }[] = [];
   const driveJobs: { name: string; payload: DriveJobPayload; jobId: string; delayMs: number }[] =
     [];
@@ -111,6 +116,13 @@ export function createTestApp() {
           return Promise.resolve();
         },
       },
+      emailQueue: {
+        add: (name, payload, jobId) => {
+          if (!emailJobs.some((j) => j.jobId === jobId)) emailJobs.push({ name, payload, jobId });
+          return Promise.resolve();
+        },
+      },
+      resendWebhookSecret: RESEND_WEBHOOK_SECRET,
       razorpay: {
         webhookSecret: RAZORPAY_WEBHOOK_SECRET,
         createSubscription: (planId, notes) => {
@@ -150,15 +162,18 @@ export function createTestApp() {
     billingJobs,
     fileJobs,
     driveJobs,
+    emailJobs,
     resumeJobs,
     razorpaySubscriptions,
   };
 }
 
-/** The token from the link in a mail body. */
-/** The token from the link in a mail body (`?token=…` or an `/invite/…` path). */
+/** The link in a queued email, or '' when it has none. */
+export const urlIn = (mail: Mail | undefined) => (mail && 'url' in mail.data ? mail.data.url : '');
+
+/** The token from the link in a mail (`?token=…` or an `/invite/…` path). */
 export const tokenIn = (mail: Mail | undefined) =>
-  /(?:[?&]token=|\/invite\/)([\w-]+)/.exec(mail?.text ?? '')?.[1];
+  /(?:[?&]token=|\/invite\/)([\w-]+)/.exec(urlIn(mail))?.[1];
 
 export const errorCode = (res: request.Response) =>
   (res.body as { error?: { code: string } }).error?.code;

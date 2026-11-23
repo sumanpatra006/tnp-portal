@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { unscopedPrisma } from '@tnp/db';
 import { createTestTenant, dropTenants } from '@tnp/db/testing';
+import type { EmailJob } from '@tnp/shared';
 import type { Job } from 'bullmq';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Mail } from '../mailer.js';
 import { createBillingProcessor } from './billing.js';
 
 const DAY = 86_400_000;
-const mails: Mail[] = [];
+const mails: EmailJob[] = [];
 let clock = new Date('2026-11-21T00:00:00Z');
 const run = createBillingProcessor({
-  mailer: {
-    send: (mail) => {
+  email: {
+    add: (mail) => {
       mails.push(mail);
       return Promise.resolve();
     },
@@ -88,6 +88,7 @@ describe('billing processor', () => {
     });
     expect(await subscription()).toMatchObject({ status: 'PAST_DUE', pastDueAt: clock });
     expect(mails.map((m) => m.to)).toEqual([adminEmail]);
+    expect(mails[0]).toMatchObject({ template: 'dunning', data: { stage: 'PAST_DUE' } });
 
     // Processing the same stored event again changes nothing and sends nothing.
     await run(job('razorpay-event', { webhookEventId: id }));
@@ -102,7 +103,7 @@ describe('billing processor', () => {
     clock = new Date(clock.getTime() + 2 * DAY);
     await run(job('dunning'));
     expect((await subscription()).status).toBe('READ_ONLY');
-    expect(mails.at(-1)?.subject).toContain('read-only');
+    expect(mails.at(-1)).toMatchObject({ template: 'dunning', data: { stage: 'READ_ONLY' } });
     const sent = mails.length;
     await run(job('dunning'));
     expect(mails).toHaveLength(sent);

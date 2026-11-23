@@ -24,6 +24,8 @@ export type Message = {
 
 /** A message after commit: the stored notification (if the user wants one in the app) and email choice. */
 export type Delivery = Message & {
+  /** The outbox event it came from: a stable id for anything sent because of it. */
+  eventId: string;
   institutionId: string;
   notificationId: string | null;
   email: boolean;
@@ -239,6 +241,7 @@ export function createOutboxPoller(deps: {
           else
             deliveries.push({
               ...message,
+              eventId: row.id,
               institutionId: row.institutionId,
               notificationId: null,
               email: channels.email,
@@ -261,6 +264,7 @@ export function createOutboxPoller(deps: {
             chosen.get(`${message.userId}:${message.type}`) ?? DEFAULT_CHANNELS[message.type];
           deliveries.push({
             ...message,
+            eventId: row.id,
             institutionId: row.institutionId,
             notificationId: created[i]?.id ?? null,
             email: channels.email,

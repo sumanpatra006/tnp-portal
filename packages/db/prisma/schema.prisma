@@ -79,6 +79,7 @@ model Institution {
   outboxEvents            OutboxEvent[]
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  emailLogs               EmailLog[]
 
   @@map("institutions")
 }
@@ -1165,4 +1166,36 @@ model NotificationPreference {
   @@unique([userId, type])
   @@index([institutionId])
   @@map("notification_preferences")
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  BOUNCED
+  FAILED
+}
+
+/// One email the worker sends, and what became of it.
+model EmailLog {
+  id                String       @id @default(cuid())
+  /// Null for platform mail, such as a demo request sent to sales.
+  institutionId     String?
+  institution       Institution? @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  /// The queue job id: a retried job finds its row instead of sending twice.
+  key               String       @unique
+  to                String[]
+  subject           String
+  template          String
+  status            EmailStatus  @default(QUEUED)
+  /// The provider's id for the email, when it gives one.
+  providerMessageId String?
+  error             String?
+  sentById          String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([institutionId, createdAt])
+  @@index([providerMessageId])
+  @@map("email_logs")
 }
