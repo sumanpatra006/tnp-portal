@@ -12,6 +12,7 @@ import {
   createNotificationEmailer,
 } from './processors/email.js';
 import { createOffersProcessor, EXPIRE_EVERY_MS } from './processors/offers.js';
+import { createNotificationPublisher } from './processors/notify-stream.js';
 import { createOutboxPoller } from './processors/outbox.js';
 import { createPdfProcessor } from './processors/pdf.js';
 import { createImportProcessor } from './processors/import.js';
@@ -82,9 +83,17 @@ for (const worker of workers) {
   worker.on('failed', (job, err) => logger.error({ jobId: job?.id, err }, 'job failed'));
   worker.on('error', (err) => logger.error({ err }, 'worker error'));
 }
+const publishToStreams = createNotificationPublisher({ redis: connection, logger });
+const emailNotifications = createNotificationEmailer({
+  queue: email,
+  webOrigin: env.WEB_ORIGIN,
+  logger,
+});
 const outbox = createOutboxPoller({
   logger,
-  afterCommit: createNotificationEmailer({ queue: email, webOrigin: env.WEB_ORIGIN, logger }),
+  afterCommit: async (deliveries) => {
+    await Promise.all([publishToStreams(deliveries), emailNotifications(deliveries)]);
+  },
 });
 outbox.start();
 logger.info('worker started');

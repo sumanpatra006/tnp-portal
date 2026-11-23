@@ -19,6 +19,19 @@ const preferencesBody = json(z.object({ data: z.array(notificationPreferenceSche
 const paths: Parameters<typeof registry.registerPath>[0][] = [
   {
     method: 'get',
+    path: '/me/notifications/stream',
+    summary:
+      'Server-sent events: a notification event for each new notification, a comment every 25 s to keep the connection open. It ends after 10 minutes; the client reconnects.',
+    responses: {
+      200: {
+        description: 'An event stream',
+        content: { 'text/event-stream': { schema: z.string() } },
+      },
+      ...errors(401, 403),
+    },
+  },
+  {
+    method: 'get',
     path: '/me/notifications',
     summary: 'The signed-in user’s notifications, newest first, with the unread count',
     request: { query: notificationsQuerySchema },
@@ -58,6 +71,7 @@ export function notificationsRoutes(c: NotificationsController, authenticate: Re
   const router = Router();
   // Per route, not router.use: this router sits at /me beside others and must not catch their 404s.
   const own = [authenticate, tenantContext, authorize('notification:self')];
+  router.get('/notifications/stream', own, c.stream);
   router.get('/notifications', own, validate({ query: notificationsQuerySchema }), c.list);
   router.post('/notifications/read', own, validate({ body: markReadSchema }), c.markRead);
   router.get('/notification-preferences', own, c.preferences);

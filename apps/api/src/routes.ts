@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Logger } from 'pino';
 import type { Mailer } from './config/mailer.js';
+import type { NotificationHub } from './config/notificationHub.js';
 import type {
   BillingQueue,
   DriveQueue,
@@ -48,6 +49,8 @@ export type ApiDeps = {
   driveQueue: DriveQueue;
   resumeQueue: ResumeQueue;
   emailQueue: EmailQueue;
+  notificationHub: NotificationHub;
+  streamHeartbeatMs?: number | undefined;
   /** Verifies Resend's delivery reports; unset, they are refused. */
   resendWebhookSecret?: string | undefined;
   razorpay: Razorpay;
@@ -136,7 +139,7 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   });
   router.use('/me/offers', offers.router);
   router.use(offers.staffRouter);
-  router.use('/me', createNotificationsModule(auth).router);
+  router.use('/me', createNotificationsModule({ ...auth, ...deps }).router);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   const webhooks = Router();

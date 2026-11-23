@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { SECURITY_SETTINGS } from '@/features/auth/routes';
+import { NotificationBell } from '@/features/notifications/components/notification-bell';
 import { send } from '@/lib/api';
 import { ImpersonationBanner } from './impersonation-banner';
 import { PORTAL_NAV, type Portal } from './portal-nav';
@@ -85,7 +86,16 @@ export function PortalShell({ portal, user, defaultCollapsed, children }: Portal
       linkAs={Link}
       onNavigate={(href) => router.push(href)}
       defaultCollapsed={defaultCollapsed}
-      userMenu={<AccountMenu user={user} />}
+      userMenu={
+        portal === 'student' ? (
+          <>
+            <NotificationBell />
+            <AccountMenu user={user} />
+          </>
+        ) : (
+          <AccountMenu user={user} />
+        )
+      }
     >
       {user.impersonatedBy && <ImpersonationBanner user={user} />}
       {children}

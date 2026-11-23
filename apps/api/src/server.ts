@@ -3,6 +3,7 @@ import { createConnections } from './config/connections.js';
 import { loadEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createMailer } from './config/mailer.js';
+import { createNotificationHub } from './config/notificationHub.js';
 import { createQueues } from './config/queue.js';
 import { createRazorpay } from './config/razorpay.js';
 import { createStorage } from './config/storage.js';
@@ -15,6 +16,7 @@ const isProduction = env.NODE_ENV === 'production';
 const connections = createConnections(env.REDIS_URL);
 await connections.connectRedis();
 const queues = createQueues(env.REDIS_URL);
+const notificationHub = createNotificationHub(env.REDIS_URL, logger);
 
 const app = createApp({
   logger,
@@ -26,6 +28,7 @@ const app = createApp({
     sendCommand: connections.sendCommand,
     mailer: createMailer(queues.emailQueue, logger),
     emailQueue: queues.emailQueue,
+    notificationHub,
     resendWebhookSecret: env.RESEND_WEBHOOK_SECRET,
     turnstile: createTurnstile(env.TURNSTILE_SECRET),
     salesNotifyEmail: env.SALES_NOTIFY_EMAIL,
@@ -70,7 +73,9 @@ function shutdown(signal: string) {
   }, 10_000);
   force.unref();
   server.close(() => {
-    void Promise.allSettled([connections.close(), queues.close()]).then(() => process.exit(0));
+    void Promise.allSettled([connections.close(), queues.close(), notificationHub.close()]).then(
+      () => process.exit(0),
+    );
   });
 }
 

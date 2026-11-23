@@ -28,6 +28,8 @@ export type Delivery = Message & {
   eventId: string;
   institutionId: string;
   notificationId: string | null;
+  /** When the stored notification was created; null when none was stored. */
+  createdAt: Date | null;
   email: boolean;
 };
 
@@ -244,6 +246,7 @@ export function createOutboxPoller(deps: {
               eventId: row.id,
               institutionId: row.institutionId,
               notificationId: null,
+              createdAt: null,
               email: channels.email,
             });
         }
@@ -257,7 +260,7 @@ export function createOutboxPoller(deps: {
             body: message.body,
             link: message.link,
           })),
-          select: { id: true },
+          select: { id: true, createdAt: true },
         });
         toStore.forEach(({ row, message }, i) => {
           const channels =
@@ -267,6 +270,7 @@ export function createOutboxPoller(deps: {
             eventId: row.id,
             institutionId: row.institutionId,
             notificationId: created[i]?.id ?? null,
+            createdAt: created[i]?.createdAt ?? null,
             email: channels.email,
           });
         });

@@ -168,6 +168,7 @@ describe('notification emails', () => {
     body: 'Respond by Dec 12.',
     link: '/student/offers/abc',
     notificationId: null,
+    createdAt: null,
     email: true,
     ...over,
   });

@@ -45,9 +45,18 @@ test('a student applies, then accepts an offer, on a 360 px phone', async ({ pag
   await expect(page.getByText(/Accepting withdraws 1 other application/)).toBeVisible({
     timeout: 30_000,
   });
+  const bell = page.getByRole('button', { name: /^Notifications/ });
+  const bellBefore = await bell.getAttribute('aria-label');
   await page.getByRole('button', { name: 'Accept offer' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Accept offer' }).click();
   await expect(page.getByText('Accepted', { exact: true })).toBeVisible({ timeout: 30_000 });
+
+  // The policy withdrew the other application: the outbox, the worker and the live stream put it
+  // in the bell within seconds, without a reload.
+  await expect(bell).not.toHaveAttribute('aria-label', bellBefore ?? '', { timeout: 5_000 });
+  await bell.click();
+  await expect(page.getByText('Application withdrawn').first()).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await page.goto('/student/applications');
   await expect(selected.getByText('Placed', { exact: true })).toBeVisible({ timeout: 30_000 });

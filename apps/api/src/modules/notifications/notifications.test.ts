@@ -40,6 +40,18 @@ describe('GET /me/notifications', () => {
 
     const unread = await me.browser.send('get', '/api/v1/me/notifications?unread=true');
     expect(list(unread).data.map((n) => n.title)).toEqual(['second', 'first']);
+
+    await unscopedPrisma.notification.create({
+      data: {
+        institutionId: collegeA.id,
+        userId: me.user.id,
+        type: 'ROUND_RESULT',
+        title: 'round',
+      },
+    });
+    const byType = await me.browser.send('get', '/api/v1/me/notifications?type=ROUND_RESULT');
+    expect(list(byType).data.map((n) => n.title)).toEqual(['round']);
+    expect((await me.browser.send('get', '/api/v1/me/notifications?type=NOPE')).status).toBe(400);
   });
 
   it('pages with a cursor', async () => {

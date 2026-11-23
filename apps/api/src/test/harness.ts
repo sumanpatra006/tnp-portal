@@ -20,6 +20,7 @@ import request from 'supertest';
 import { afterAll, beforeAll } from 'vitest';
 import { createApp } from '../app.js';
 import type { Mail } from '../config/mailer.js';
+import { createNotificationHub } from '../config/notificationHub.js';
 import { passwordService } from '../modules/auth/password.service.js';
 import { encrypt } from '../utils/crypto.js';
 import { apiRoutes } from '../routes.js';
@@ -58,6 +59,12 @@ export function createTestApp() {
     [];
   /** Razorpay subscriptions created by checkout, instead of calling Razorpay. */
   const razorpaySubscriptions: { planId: string; notes: Record<string, string> }[] = [];
+
+  const notificationHub = createNotificationHub(
+    process.env.REDIS_URL ?? 'redis://localhost:6379',
+    logger,
+  );
+  afterAll(() => notificationHub.close());
 
   const app = createApp({
     logger,
@@ -123,6 +130,8 @@ export function createTestApp() {
         },
       },
       resendWebhookSecret: RESEND_WEBHOOK_SECRET,
+      notificationHub,
+      streamHeartbeatMs: 100,
       razorpay: {
         webhookSecret: RAZORPAY_WEBHOOK_SECRET,
         createSubscription: (planId, notes) => {

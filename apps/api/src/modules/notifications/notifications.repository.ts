@@ -8,9 +8,9 @@ const owned = <T>(data: T) => data as T & { institutionId: string };
 /** All notification access. A user only ever reads or changes their own rows. */
 export function createNotificationsRepository(db: TenantTx) {
   return {
-    list: (userId: string, { unread, cursor, limit }: NotificationsQuery) =>
+    list: (userId: string, { unread, type, cursor, limit }: NotificationsQuery) =>
       db.notification.findMany({
-        where: { userId, ...(unread ? { readAt: null } : {}) },
+        where: { userId, ...(unread ? { readAt: null } : {}), ...(type ? { type } : {}) },
         take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

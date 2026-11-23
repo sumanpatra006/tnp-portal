@@ -17,6 +17,7 @@ export const notificationSchema = z.object({
 export type NotificationDto = z.infer<typeof notificationSchema>;
 
 export const notificationsQuerySchema = cursorPaginationQuery.extend({
+  type: notificationTypeSchema.optional(),
   unread: z
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
