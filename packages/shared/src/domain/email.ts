@@ -19,8 +19,16 @@ export const emailData = {
   'application-status': notice,
   'offer-issued': notice,
   'offer-expiring': notice,
+  announcement: notice,
   /** A notification type with no template of its own. */
   notification: notice,
+  /** T&P to a company contact. `body` is plain text, paragraphs separated by blank lines. */
+  'company-email': z.object({
+    subject: z.string(),
+    body: z.string(),
+    institutionName: z.string(),
+    senderName: z.string(),
+  }),
   /** To a college's admins when a payment fails, and when the grace period runs out. */
   dunning: z.object({ stage: z.enum(['PAST_DUE', 'READ_ONLY']), graceDays: z.int(), url: z.url() }),
   /** To sales: a demo request from the website. */
@@ -49,6 +57,8 @@ export type EmailJob = {
     /** The college it belongs to, for its delivery log; none for platform mail. */
     institutionId?: string | null;
     sentById?: string | null;
+    /** Where replies go; the sender's own address when T&P writes to a company. */
+    replyTo?: string | null;
   };
 }[EmailTemplate];
 
@@ -73,4 +83,5 @@ export const EMAIL_FOR_NOTIFICATION: Readonly<Record<NotificationType, EmailTemp
   OFFER_EXPIRING: 'offer-expiring',
   PROFILE_VERIFIED: 'notification',
   PROFILE_CHANGES_REQUESTED: 'notification',
+  ANNOUNCEMENT: 'announcement',
 };

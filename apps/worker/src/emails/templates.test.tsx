@@ -18,6 +18,13 @@ const data: { [T in EmailTemplate]: EmailData[T] } = {
   'application-status': { ...notice, title: 'Application withdrawn' },
   'offer-issued': notice,
   'offer-expiring': { ...notice, title: 'Offer from Acme Systems expires soon' },
+  announcement: { ...notice, title: 'Placement orientation on Monday' },
+  'company-email': {
+    subject: 'Campus recruitment: Campus hiring 2027',
+    body: 'Dear Acme team,\n\nPlease let us know which dates suit you.\nThank you.\n\nRegards,\nTraining & Placement Cell',
+    institutionName: 'Test College',
+    senderName: 'Meera Nair',
+  },
   notification: { ...notice, title: 'Your profile is verified', body: null },
   dunning: { stage: 'PAST_DUE', graceDays: 7, url },
   'demo-request': {
@@ -56,6 +63,16 @@ describe('email templates', () => {
     const { html } = await renderEmail(job('verify-email', data['verify-email']));
     expect(html).toMatch(/background-color:#FF6B6B/i);
     expect(html).toMatch(/color:#111827/i);
+  });
+
+  it('writes a company email as paragraphs, under the college name, without the student footer', async () => {
+    const { html, text, subject } = await renderEmail(job('company-email', data['company-email']));
+    expect(subject).toBe('Campus recruitment: Campus hiring 2027');
+    expect(html).toContain('Test College');
+    expect(html).toContain('Sent by Meera Nair for Test College');
+    expect(html).not.toContain('because of your account');
+    expect(text).toContain('Please let us know which dates suit you.');
+    expect(text).toContain('Regards,');
   });
 
   it('keeps the link in the plain text', async () => {

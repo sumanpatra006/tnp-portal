@@ -17,7 +17,7 @@ import {
   Tag,
   toast,
 } from '@tnp/ui';
-import { ArrowLeftIcon, ExternalLinkIcon, PencilIcon, UsersIcon } from 'lucide-react';
+import { ArrowLeftIcon, ExternalLinkIcon, MailIcon, PencilIcon, UsersIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -216,6 +216,14 @@ function Overview({ drive: d }: { drive: DriveDto }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {d.status !== 'CANCELLED' && (
+              <Button variant="secondary" asChild>
+                <Link href={`/tnp/drives/${d.id}/email`}>
+                  <MailIcon aria-hidden />
+                  Email company
+                </Link>
+              </Button>
+            )}
             {d.status !== 'DRAFT' && d.status !== 'CANCELLED' && (
               <Button variant="secondary" asChild>
                 <Link href={`/tnp/drives/${d.id}/applicants`}>

@@ -35,6 +35,14 @@ export function createUsersService({ audit, account, auth }: Deps) {
     });
 
   return {
+    /** Who a person is and which college they are in, for mail sent in their name. */
+    async contact(db: TenantPrisma, id: string) {
+      const repo = createUsersRepository(db);
+      const user = await repo.findById(id);
+      if (!user) throw new AppError('NOT_FOUND', 404, 'User not found.');
+      return { name: user.name, email: user.email, institutionName: await repo.institutionName() };
+    },
+
     async invite(db: TenantPrisma, actor: Actor, input: InviteStaffInput) {
       const repo = createUsersRepository(db);
       if (await repo.findByEmail(input.email)) {

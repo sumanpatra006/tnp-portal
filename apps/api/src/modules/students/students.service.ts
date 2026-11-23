@@ -10,6 +10,7 @@ import {
   type ExperienceInput,
   type ProjectInput,
   type ActivityInput,
+  type Audience,
   type Role,
   type UpdateProfileInput,
 } from '@tnp/shared';
@@ -174,6 +175,10 @@ export function createStudentsService(deps: {
 
   return {
     get: fresh,
+
+    /** The users of the active students an announcement's audience covers. */
+    audienceUserIds: async (db: Db, audience: Audience) =>
+      (await repo(db).audienceUsers(audience)).map((s) => s.userId),
 
     /** Verified students as drive eligibility sees them. */
     eligibilityPool: async (db: Db) =>

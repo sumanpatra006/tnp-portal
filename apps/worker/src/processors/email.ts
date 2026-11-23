@@ -65,7 +65,13 @@ export function createEmailProcessor(deps: { sender: Sender; logger: Logger; now
         },
       }));
     try {
-      const sent = await deps.sender.send({ to: email.to, subject, html, text });
+      const sent = await deps.sender.send({
+        to: email.to,
+        subject,
+        html,
+        text,
+        ...(email.replyTo ? { replyTo: email.replyTo } : {}),
+      });
       await unscopedPrisma.emailLog.update({
         where: { id: log.id },
         data: { status: 'SENT', providerMessageId: sent.messageId, error: null },

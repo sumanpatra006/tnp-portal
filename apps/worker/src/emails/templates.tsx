@@ -84,6 +84,29 @@ const views: { [T in EmailTemplate]: (data: EmailData[T]) => View } = {
     subject: oneLine(data.title),
     element: <Notice data={data} button="Respond to the offer" />,
   }),
+  announcement: (data) => ({
+    subject: oneLine(data.title),
+    element: <Notice data={data} button="Read the announcement" />,
+  }),
+  'company-email': (d) => ({
+    subject: oneLine(d.subject),
+    element: (
+      <EmailLayout
+        preview={d.body.split('\n')[0] ?? d.subject}
+        heading={d.subject}
+        brand={d.institutionName}
+        footer={`Sent by ${d.senderName} for ${d.institutionName} through the T&P Portal. Reply to this email to reach them.`}
+      >
+        {d.body.split(/\n{2,}/).map((paragraph, i) => (
+          <P key={i}>
+            {paragraph
+              .split('\n')
+              .flatMap((line, j) => (j === 0 ? [line] : [<br key={j} />, line]))}
+          </P>
+        ))}
+      </EmailLayout>
+    ),
+  }),
   notification: (data) => ({
     subject: oneLine(data.title),
     element: <Notice data={data} button="Open the portal" />,

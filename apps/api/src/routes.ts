@@ -23,6 +23,7 @@ import { createCompaniesModule } from './modules/companies/index.js';
 import { createDrivesModule } from './modules/drives/index.js';
 import { createEmailModule } from './modules/email/index.js';
 import { createResumeModule } from './modules/resume/index.js';
+import { createAnnouncementsModule } from './modules/announcements/index.js';
 import { createApplicationsModule } from './modules/applications/index.js';
 import { createNotificationsModule } from './modules/notifications/index.js';
 import { createOffersModule } from './modules/offers/index.js';
@@ -67,7 +68,8 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   // Before every module: a read-only institution can change nothing.
   router.use(billing.readOnlyGuard);
   router.use('/auth', auth.router);
-  router.use('/users', createUsersModule({ ...auth, audit }).router);
+  const users = createUsersModule({ ...auth, audit });
+  router.use('/users', users.router);
   router.use('/audit', createAuditModule(audit, auth.authenticate).router);
   const imports = createImportsModule({ ...deps, ...auth, audit });
   router.use('/imports', imports.router);
@@ -106,6 +108,15 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
     students: students.service,
   });
   router.use('/drives', drives.router);
+  const email = createEmailModule({
+    ...deps,
+    ...auth,
+    drives: drives.service,
+    companies: companies.service,
+    users: users.service,
+    audit,
+  });
+  router.use(email.router);
   router.use('/me/drives', drives.studentRouter);
   const resume = createResumeModule({
     ...deps,
@@ -139,11 +150,19 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   });
   router.use('/me/offers', offers.router);
   router.use(offers.staffRouter);
+  const announcements = createAnnouncementsModule({
+    ...auth,
+    audit,
+    settings: institutions.settings,
+    students: students.service,
+  });
+  router.use('/announcements', announcements.router);
+  router.use('/me/announcements', announcements.studentRouter);
   router.use('/me', createNotificationsModule({ ...auth, ...deps }).router);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);
   const webhooks = Router();
   webhooks.use(billing.webhooks);
-  webhooks.use(createEmailModule(deps).webhooks);
+  webhooks.use(email.webhooks);
   return { api: router, webhooks };
 }

@@ -1,8 +1,8 @@
+import type { Metadata } from 'next';
+import { StudentHome } from '@/features/announcements/components/student-home';
+
+export const metadata: Metadata = { title: 'Home' };
+
 export default function StudentPage() {
-  return (
-    <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold">Student portal</h1>
-      <p>Placeholder for the (student) route group.</p>
-    </div>
-  );
+  return <StudentHome />;
 }

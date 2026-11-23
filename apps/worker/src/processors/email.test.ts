@@ -60,6 +60,13 @@ describe('sending', () => {
     });
   });
 
+  it('sets the reply-to address when the job has one', async () => {
+    await run(job('send', { ...email('c@college.test'), replyTo: 'tnp@college.test' }));
+    expect(sent.at(-1)?.replyTo).toBe('tnp@college.test');
+    await run(job('send', email('d@college.test')));
+    expect(sent.at(-1)?.replyTo).toBeUndefined();
+  });
+
   it('does not send again when the same job runs twice', async () => {
     const id = randomUUID();
     const to = `${randomUUID()}@college.test`;

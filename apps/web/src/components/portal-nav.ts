@@ -21,6 +21,7 @@ export type Portal = 'student' | 'tnp' | 'recruiter' | 'platform';
 export const PORTAL_NAV: Record<Portal, readonly NavItem[]> = {
   student: [
     { href: '/student', label: 'Home', icon: HouseIcon },
+    { href: '/student/announcements', label: 'Announcements', icon: MegaphoneIcon },
     { href: '/student/profile', label: 'Profile', icon: UserIcon },
     { href: '/student/resume', label: 'Resume', icon: FileTextIcon },
     { href: '/student/drives', label: 'Drives', icon: BriefcaseIcon },

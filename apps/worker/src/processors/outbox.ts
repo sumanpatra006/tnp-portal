@@ -1,4 +1,4 @@
-import { forTenant, unscopedPrisma, type Prisma } from '@tnp/db';
+import { forTenant, Prisma, unscopedPrisma } from '@tnp/db';
 import {
   DEFAULT_CHANNELS,
   isNotificationType,
@@ -20,6 +20,8 @@ export type Message = {
   title: string;
   body: string | null;
   link: string | null;
+  /** false: never email this one, whatever the user's preference (T&P chose not to). */
+  email?: boolean;
 };
 
 /** A message after commit: the stored notification (if the user wants one in the app) and email choice. */
@@ -38,6 +40,10 @@ const OUTCOME_TEXT: Record<string, string> = {
   REJECTED: 'you were not selected',
   ABSENT: 'marked absent',
 };
+
+/** The user's email choice, unless the event itself rules email out. */
+const emailWanted = (message: Message, channels: { email: boolean }) =>
+  message.email === false ? false : channels.email;
 
 const when = (date: Date, timeZone: string) =>
   new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(
@@ -168,6 +174,25 @@ async function resolve(row: Row): Promise<Message | null> {
         link: '/student/profile',
       };
     }
+    case 'ANNOUNCEMENT': {
+      const p = outboxPayloads.ANNOUNCEMENT.parse(row.payload);
+      const announcement = await db.announcement.findFirst({
+        where: { id: p.announcementId },
+        select: { title: true, body: true, expiresAt: true },
+      });
+      // Deleted or expired since it was posted: nothing left to tell.
+      if (!announcement || (announcement.expiresAt && announcement.expiresAt <= new Date())) {
+        return null;
+      }
+      return {
+        userId: p.userId,
+        type: row.type,
+        title: announcement.title,
+        body: announcement.body.slice(0, 300),
+        link: '/student/announcements',
+        email: p.email,
+      };
+    }
   }
 }
 
@@ -182,7 +207,14 @@ export function createOutboxPoller(deps: {
   logger: Logger;
   /** Called after commit with what was stored, for real-time push and email. */
   afterCommit?: (deliveries: Delivery[]) => Promise<void>;
+  /** Handle only these colleges' events; tests use it so suites sharing a database stay apart. */
+  onlyInstitutions?: readonly string[];
 }) {
+  const scope = () =>
+    deps.onlyInstitutions
+      ? Prisma.sql`AND "institutionId" = ANY(${[...deps.onlyInstitutions]})`
+      : Prisma.empty;
+
   async function pollOnce(): Promise<number> {
     const deliveries: Delivery[] = [];
     const claimed = await unscopedPrisma.$transaction(
@@ -190,7 +222,7 @@ export function createOutboxPoller(deps: {
         const rows = await tx.$queryRaw<Row[]>`
           SELECT id, "institutionId", type, payload
           FROM outbox_events
-          WHERE "processedAt" IS NULL AND attempts < ${MAX_ATTEMPTS}
+          WHERE "processedAt" IS NULL AND attempts < ${MAX_ATTEMPTS} ${scope()}
           ORDER BY "createdAt", id
           LIMIT ${BATCH}
           FOR UPDATE SKIP LOCKED`;
@@ -247,7 +279,7 @@ export function createOutboxPoller(deps: {
               institutionId: row.institutionId,
               notificationId: null,
               createdAt: null,
-              email: channels.email,
+              email: emailWanted(message, channels),
             });
         }
 
@@ -271,7 +303,7 @@ export function createOutboxPoller(deps: {
             institutionId: row.institutionId,
             notificationId: created[i]?.id ?? null,
             createdAt: created[i]?.createdAt ?? null,
-            email: channels.email,
+            email: emailWanted(message, channels),
           });
         });
 

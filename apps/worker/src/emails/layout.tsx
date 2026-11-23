@@ -34,6 +34,10 @@ export function EmailLayout(props: {
   preview: string;
   heading: string;
   button?: { label: string; href: string };
+  /** The name in the header; the product's by default. */
+  brand?: string;
+  /** The line under the content, for who is getting the email and why. */
+  footer?: string;
   children: ReactNode;
 }) {
   return (
@@ -54,7 +58,7 @@ export function EmailLayout(props: {
                 margin: 0,
               }}
             >
-              T&amp;P Portal
+              {props.brand ?? 'T&P Portal'}
             </Text>
           </Section>
           <Section style={{ padding: '32px 24px 8px' }}>
@@ -98,8 +102,8 @@ export function EmailLayout(props: {
           </Section>
           <Hr style={{ borderColor: LINE, margin: '24px' }} />
           <Text style={{ ...text, color: SLATE, fontSize: '13px', padding: '0 24px' }}>
-            You are getting this email because of your account on the T&amp;P Portal, your
-            college&rsquo;s placement platform.
+            {props.footer ??
+              'You are getting this email because of your account on the T&P Portal, your college’s placement platform.'}
           </Text>
         </Container>
       </Body>

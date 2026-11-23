@@ -80,6 +80,7 @@ model Institution {
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   emailLogs               EmailLog[]
+  announcements           Announcement[]
 
   @@map("institutions")
 }
@@ -1198,4 +1199,24 @@ model EmailLog {
   @@index([institutionId, createdAt])
   @@index([providerMessageId])
   @@map("email_logs")
+}
+
+/// A message from T&P to students, shown on their home page and announcements page.
+model Announcement {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  title         String
+  body          String
+  /// { departmentIds?: string[], graduationYears?: number[] }; an empty object means every student.
+  audience      Json        @default("{}")
+  /// Whether it was also emailed to the audience when it was posted.
+  emailed       Boolean     @default(false)
+  createdById   String
+  publishedAt   DateTime    @default(now())
+  expiresAt     DateTime?
+  updatedAt     DateTime    @updatedAt
+
+  @@index([institutionId, publishedAt])
+  @@map("announcements")
 }

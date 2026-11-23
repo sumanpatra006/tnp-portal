@@ -89,6 +89,23 @@ export function createStudentsRepository(db: TenantPrisma) {
         select: eligibilitySelect,
       }),
 
+    /** The user ids of active students inside an audience (a list left empty limits nothing). */
+    audienceUsers: ({
+      departmentIds,
+      graduationYears,
+    }: {
+      departmentIds?: string[] | undefined;
+      graduationYears?: number[] | undefined;
+    }) =>
+      db.studentProfile.findMany({
+        where: {
+          user: { status: 'ACTIVE' },
+          ...(departmentIds?.length ? { departmentId: { in: departmentIds } } : {}),
+          ...(graduationYears?.length ? { graduationYear: { in: graduationYears } } : {}),
+        },
+        select: { userId: true },
+      }),
+
     /** Name, registration number, department and CGPA for each student id. */
     summaries: (ids: string[]) =>
       db.studentProfile.findMany({

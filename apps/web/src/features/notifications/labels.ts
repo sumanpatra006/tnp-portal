@@ -10,4 +10,5 @@ export const NOTIFICATION_TYPE_LABEL: Record<NotificationType, string> = {
   OFFER_EXPIRING: 'Offer reminders',
   PROFILE_VERIFIED: 'Profile verified',
   PROFILE_CHANGES_REQUESTED: 'Profile changes requested',
+  ANNOUNCEMENT: 'Announcements',
 };

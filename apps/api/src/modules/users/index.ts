@@ -13,5 +13,5 @@ export function createUsersModule(deps: {
   auth: AuthService;
 }) {
   const service = createUsersService(deps);
-  return { router: usersRoutes(createUsersController(service), deps.authenticate) };
+  return { router: usersRoutes(createUsersController(service), deps.authenticate), service };
 }

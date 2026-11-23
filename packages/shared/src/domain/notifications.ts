@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = [
   'OFFER_EXPIRING',
   'PROFILE_VERIFIED',
   'PROFILE_CHANGES_REQUESTED',
+  'ANNOUNCEMENT',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -31,6 +32,8 @@ export const DEFAULT_CHANNELS: Readonly<Record<NotificationType, Channels>> = {
   OFFER_EXPIRING: { inApp: true, email: true },
   PROFILE_VERIFIED: { inApp: true, email: false },
   PROFILE_CHANGES_REQUESTED: { inApp: true, email: false },
+  // Emailed only when T&P chose to email that announcement (its event says so).
+  ANNOUNCEMENT: { inApp: true, email: true },
 };
 
 /** What each type is called where a user chooses channels. */
@@ -59,6 +62,10 @@ export const NOTIFICATION_LABELS: Readonly<
     label: 'Profile changes requested',
     description: 'T&P asks you to change something in your profile.',
   },
+  ANNOUNCEMENT: {
+    label: 'Announcements',
+    description: 'T&P posts an announcement for you.',
+  },
 };
 
 /** What each outbox event carries: ids only, so a handler reads current data when it runs. */
@@ -70,6 +77,8 @@ export const outboxPayloads = {
   OFFER_EXPIRING: z.object({ offerId: idSchema }),
   PROFILE_VERIFIED: z.object({ userId: idSchema }),
   PROFILE_CHANGES_REQUESTED: z.object({ userId: idSchema }),
+  /** `email`: T&P chose to email this announcement as well as show it. */
+  ANNOUNCEMENT: z.object({ announcementId: idSchema, userId: idSchema, email: z.boolean() }),
 } as const satisfies Record<NotificationType, z.ZodType>;
 
 export type OutboxPayloads = { [K in NotificationType]: z.infer<(typeof outboxPayloads)[K]> };

@@ -7,8 +7,11 @@ import { createOutboxPoller, MAX_ATTEMPTS, type Delivery } from './outbox.js';
 
 const logger = pino({ level: 'silent' });
 const deliveries: Delivery[] = [];
+/** The two colleges of this file, so other suites' events in the same database are left alone. */
+const tenants: string[] = [];
 const poller = createOutboxPoller({
   logger,
+  onlyInstitutions: tenants,
   afterCommit: (d) => {
     deliveries.push(...d);
     return Promise.resolve();
@@ -24,6 +27,7 @@ let jobProfileId = '';
 beforeAll(async () => {
   institutionId = await createTestTenant();
   otherInstitutionId = await createTestTenant();
+  tenants.push(institutionId, otherInstitutionId);
   ({ id: departmentId } = await unscopedPrisma.department.create({
     data: { institutionId, code: 'CSE', name: 'CSE' },
   }));
@@ -161,7 +165,11 @@ describe('outbox poller', () => {
     const users = await Promise.all(Array.from({ length: 40 }, () => student()));
     const events = await Promise.all(users.map((u) => emit('PROFILE_VERIFIED', { userId: u.id })));
     const ids = events.map((e) => e.id);
-    const racers = [poller, createOutboxPoller({ logger }), createOutboxPoller({ logger })];
+    const racers = [
+      poller,
+      createOutboxPoller({ logger, onlyInstitutions: tenants }),
+      createOutboxPoller({ logger, onlyInstitutions: tenants }),
+    ];
     for (let i = 0; i < 10; i += 1) {
       await Promise.all(racers.map((p) => p.pollOnce()));
     }
@@ -209,6 +217,60 @@ describe('outbox poller', () => {
     const event = await emit('OFFER_EXPIRING', { offerId: offer.id });
     await drain([event.id]);
     expect(await notificationsOf(user.id)).toHaveLength(0);
+  });
+
+  it('turns an announcement into a notification, and says email only when T&P chose it', async () => {
+    const user = await student();
+    const announcement = await unscopedPrisma.announcement.create({
+      data: {
+        institutionId,
+        title: 'Orientation on Monday',
+        body: 'Be in the main hall at 10.',
+        createdById: 't',
+      },
+    });
+    const plain = await emit('ANNOUNCEMENT', {
+      announcementId: announcement.id,
+      userId: user.id,
+      email: false,
+    });
+    const mailed = await emit('ANNOUNCEMENT', {
+      announcementId: announcement.id,
+      userId: user.id,
+      email: true,
+    });
+    await drain([plain.id, mailed.id]);
+
+    const stored = await notificationsOf(user.id);
+    expect(stored).toHaveLength(2);
+    expect(stored[0]).toMatchObject({
+      type: 'ANNOUNCEMENT',
+      title: 'Orientation on Monday',
+      link: '/student/announcements',
+    });
+    const forUser = deliveries.filter((d) => d.userId === user.id && d.type === 'ANNOUNCEMENT');
+    expect(forUser.map((d) => d.email).sort()).toEqual([false, true]);
+  });
+
+  it('says nothing about an announcement deleted or expired since it was posted', async () => {
+    const user = await student();
+    const gone = await unscopedPrisma.announcement.create({
+      data: {
+        institutionId,
+        title: 'Old',
+        body: 'Old news',
+        createdById: 't',
+        expiresAt: new Date(Date.now() - 60_000),
+      },
+    });
+    const event = await emit('ANNOUNCEMENT', {
+      announcementId: gone.id,
+      userId: user.id,
+      email: true,
+    });
+    await drain([event.id]);
+    expect(await notificationsOf(user.id)).toHaveLength(0);
+    expect((await eventOf(event.id)).processedAt).not.toBeNull();
   });
 
   it('keeps one event per dedupe key', async () => {
