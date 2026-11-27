@@ -19,6 +19,7 @@ import type { RedisReply } from 'rate-limit-redis';
 import request from 'supertest';
 import { afterAll, beforeAll } from 'vitest';
 import { createApp } from '../app.js';
+import { createCache } from '../config/cache.js';
 import type { Mail } from '../config/mailer.js';
 import { createNotificationHub } from '../config/notificationHub.js';
 import { passwordService } from '../modules/auth/password.service.js';
@@ -74,6 +75,7 @@ export function createTestApp() {
     ...apiRoutes({
       isProduction: false,
       sendCommand: (command, ...args) => redis.call(command, ...args) as Promise<RedisReply>,
+      cache: createCache(redis),
       mailer: {
         send: (mail) => {
           mails.push(mail);

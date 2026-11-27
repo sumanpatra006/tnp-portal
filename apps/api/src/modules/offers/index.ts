@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import type { Storage } from '../../config/storage.js';
+import type { AnalyticsService } from '../analytics/index.js';
 import type { ApplicationsService } from '../applications/index.js';
 import type { AuditService } from '../audit/index.js';
 import type { DrivesService } from '../drives/index.js';
@@ -19,6 +20,7 @@ export function createOffersModule(deps: {
   drives: DrivesService;
   settings: SettingsService;
   files: FilesService;
+  analytics: AnalyticsService;
 }) {
   const controller = createOffersController(createOffersService(deps));
   return {

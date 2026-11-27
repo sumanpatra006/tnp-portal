@@ -9,6 +9,7 @@ import {
 import type { Storage } from '../../config/storage.js';
 import { AppError } from '../../utils/AppError.js';
 import { addOutbox } from '../../utils/outbox.js';
+import type { AnalyticsService } from '../analytics/index.js';
 import type { ApplicationsService } from '../applications/index.js';
 import type { AuditService } from '../audit/index.js';
 import type { DrivesService } from '../drives/index.js';
@@ -44,6 +45,7 @@ export function createOffersService(deps: {
   drives: Pick<DrivesService, 'jobProfileSummaries'>;
   settings: Pick<SettingsService, 'policy'>;
   files: Pick<FilesService, 'ownReadyUpload'>;
+  analytics: Pick<AnalyticsService, 'invalidate'>;
   now?: () => Date;
 }) {
   const now = deps.now ?? (() => new Date());
@@ -249,6 +251,8 @@ export function createOffersService(deps: {
           'Withdrawn by the placement policy: another offer was accepted.',
         );
       });
+      // One more student is placed, so the cached placement figures no longer hold.
+      if (actor.institutionId) await deps.analytics.invalidate(actor.institutionId);
       const after = await ownOffer(db, actor, id);
       return present(db, after.student, after.offer, application.jobProfileId, true);
     },

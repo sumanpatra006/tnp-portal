@@ -1,6 +1,7 @@
 import { unscopedPrisma as prisma } from '@tnp/db';
 import { Redis } from 'ioredis';
 import type { RedisReply } from 'rate-limit-redis';
+import { createCache } from './cache.js';
 
 export function createConnections(redisUrl: string) {
   // Fail fast while disconnected instead of queueing commands until Redis returns.
@@ -17,6 +18,7 @@ export function createConnections(redisUrl: string) {
     connectRedis: () => redis.connect(),
     sendCommand: (command: string, ...args: string[]) =>
       redis.call(command, ...args) as Promise<RedisReply>,
+    cache: createCache(redis),
     checkDb: async () => {
       await prisma.$queryRaw`SELECT 1`;
     },

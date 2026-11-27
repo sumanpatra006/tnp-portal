@@ -16,6 +16,8 @@ import { createFilesModule } from './modules/files/index.js';
 import { createImportsModule, upload } from './modules/imports/index.js';
 import type { Turnstile } from './config/turnstile.js';
 import type { SendCommand } from './middleware/rateLimit.js';
+import type { Cache } from './config/cache.js';
+import { createAnalyticsModule } from './modules/analytics/index.js';
 import { createAuditModule, createAuditService } from './modules/audit/index.js';
 import { createAuthModule } from './modules/auth/index.js';
 import { createBillingModule } from './modules/billing/index.js';
@@ -40,6 +42,7 @@ export type ApiDeps = {
   jwt: TokenConfig;
   totpEncryptionKey: Buffer;
   sendCommand: SendCommand;
+  cache: Cache;
   mailer: Mailer;
   turnstile: Turnstile;
   salesNotifyEmail: string;
@@ -138,6 +141,8 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   });
   router.use('/me/applications', applications.router);
   router.use(applications.staffRouter);
+  const analytics = createAnalyticsModule({ ...deps, ...auth });
+  router.use('/analytics', analytics.router);
   const offers = createOffersModule({
     ...deps,
     ...auth,
@@ -147,6 +152,7 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
     drives: drives.service,
     settings: institutions.settings,
     files: files.service,
+    analytics: analytics.service,
   });
   router.use('/me/offers', offers.router);
   router.use(offers.staffRouter);

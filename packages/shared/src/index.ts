@@ -1,6 +1,7 @@
 export * from './errors.js';
 export * from './permissions.js';
 export * from './queues.js';
+export * from './schemas/analytics.js';
 export * from './schemas/announcements.js';
 export * from './schemas/applications.js';
 export * from './schemas/audit.js';

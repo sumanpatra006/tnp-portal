@@ -26,6 +26,7 @@ const app = createApp({
   ...apiRoutes({
     isProduction,
     sendCommand: connections.sendCommand,
+    cache: connections.cache,
     mailer: createMailer(queues.emailQueue, logger),
     emailQueue: queues.emailQueue,
     notificationHub,
