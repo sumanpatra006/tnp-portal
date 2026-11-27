@@ -362,6 +362,36 @@ describe('GET /analytics/breakdown', () => {
     });
   });
 
+  it('spreads the accepted CTCs across the bands, empty bands included', async () => {
+    const browser = officer(collegeA);
+    const res = await browser.send(
+      'get',
+      '/api/v1/analytics/breakdown?by=ctcBand&graduationYear=2027',
+    );
+    const rows = rowsOf(res);
+    // Every band comes back, in band order, so the distribution keeps its shape.
+    expect(rows.map((r) => r.label)).toEqual([
+      'Under 5 LPA',
+      '5 to 10 LPA',
+      '10 to 20 LPA',
+      '20 LPA and above',
+    ]);
+    // Accepted: 4 LPA, 8 LPA, 12 and 16 LPA, and nothing above 20. The internship has no CTC.
+    expect(rows.map((r) => r.placedCount)).toEqual([1, 1, 2, 0]);
+    expect(byLabel(rows, '10 to 20 LPA')).toMatchObject({
+      eligibleStudents: 0,
+      placedPercent: 0,
+      medianCtcPaise: 14 * LPA,
+      highestCtcPaise: 16 * LPA,
+    });
+    expect(byLabel(rows, '20 LPA and above')).toMatchObject({
+      placedCount: 0,
+      offerCount: 0,
+      medianCtcPaise: null,
+      highestCtcPaise: null,
+    });
+  });
+
   it('refuses a dimension it does not group by', async () => {
     const browser = officer(collegeA);
     const res = await browser.send('get', '/api/v1/analytics/breakdown?by=gender');

@@ -1,5 +1,4 @@
-/** 1 LPA = 1,00,000 rupees = 1,00,00,000 paise. */
-const PAISE_PER_LPA = 10_000_000;
+import { PAISE_PER_LPA } from './ctc.js';
 
 /**
  * "12.5" (LPA, as typed) to paise, using string digits so 0.1 + 0.2 style float error never

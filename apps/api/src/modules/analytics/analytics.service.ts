@@ -43,11 +43,18 @@ export function createAnalyticsService(deps: { cache: Cache }) {
     ): Promise<AnalyticsBreakdownDto> {
       return cached(institutionId, `breakdown:${by}:${keyOf(filter)}`, async () => {
         const repo = createAnalyticsRepository(db);
-        const rows =
-          by === 'company'
-            ? await repo.companyBreakdown(institutionId, filter)
-            : await repo.cohortBreakdown(institutionId, filter, by);
-        return { by, rows: rows.map(toBreakdownRow) };
+        // A company and a CTC band group offers; a department and a year group the cohort itself.
+        const query = () => {
+          switch (by) {
+            case 'company':
+              return repo.companyBreakdown(institutionId, filter);
+            case 'ctcBand':
+              return repo.ctcBandBreakdown(institutionId, filter);
+            default:
+              return repo.cohortBreakdown(institutionId, filter, by);
+          }
+        };
+        return { by, rows: (await query()).map(toBreakdownRow) };
       });
     },
 

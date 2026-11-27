@@ -30,7 +30,7 @@ export const analyticsFilterQuery = z
 export type AnalyticsFilter = z.infer<typeof analyticsFilterQuery>;
 
 /** What a breakdown groups by. */
-export const BREAKDOWN_DIMENSIONS = ['department', 'company', 'year'] as const;
+export const BREAKDOWN_DIMENSIONS = ['department', 'company', 'year', 'ctcBand'] as const;
 export type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
 
 export const analyticsBreakdownQuery = z
@@ -66,15 +66,15 @@ export const analyticsSummarySchema = z.object({ summary: placementStatsSchema }
 export type AnalyticsSummaryDto = z.infer<typeof analyticsSummarySchema>;
 
 export const breakdownRowSchema = placementStatsSchema.extend({
-  /** The department id, graduation year or company id the row groups.  */
+  /** The department id, graduation year, company id or CTC band the row groups. */
   key: z.string(),
   label: z.string(),
 });
 export type BreakdownRow = z.infer<typeof breakdownRowSchema>;
 
 /**
- * Grouped figures, by label. A company is a group of offers rather than a cohort of students, so
- * `by=company` rows report 0 eligible and opted-out students and a 0 placed percent.
+ * Grouped figures, by label. A company and a CTC band are groups of offers rather than cohorts of
+ * students, so their rows report 0 eligible and opted-out students and a 0 placed percent.
  */
 export const analyticsBreakdownSchema = z.object({
   by: z.enum(BREAKDOWN_DIMENSIONS),

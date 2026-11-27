@@ -28,7 +28,8 @@ const paths: Parameters<typeof registry.registerPath>[0][] = [
   {
     method: 'get',
     path: '/analytics/breakdown',
-    summary: 'The same figures grouped by department, company or graduation year',
+    summary:
+      'The same figures grouped by department, company, graduation year, or CTC band for the distribution of accepted offers',
     request: { query: analyticsBreakdownQuery },
     responses: {
       200: { description: 'One row per group', ...json(analyticsBreakdownSchema) },

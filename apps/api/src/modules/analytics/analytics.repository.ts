@@ -1,5 +1,5 @@
 import { Prisma } from '@tnp/db';
-import type { AnalyticsFilter } from '@tnp/shared';
+import { CTC_BANDS, type AnalyticsFilter } from '@tnp/shared';
 import type { TenantTx } from '../../utils/db.js';
 
 /**
@@ -83,6 +83,15 @@ const COHORT_GROUPS = {
   },
 } satisfies Record<string, Record<string, Prisma.Sql>>;
 
+/** The bands as rows the query can join against, so a band with nobody in it still comes back. */
+const BAND_ROWS = Prisma.join(
+  CTC_BANDS.map(
+    (b, order) =>
+      Prisma.sql`(${b.key}::text, ${b.label}::text, ${order}::int, ${b.fromPaise}::bigint, ${b.toPaise}::bigint)`,
+  ),
+  ', ',
+);
+
 export function createAnalyticsRepository(db: TenantTx) {
   return {
     /** One row of figures for the whole cohort. */
@@ -138,6 +147,29 @@ export function createAnalyticsRepository(db: TenantTx) {
         JOIN companies co ON co.id = f."companyId"
         GROUP BY f."companyId", co.name
         ORDER BY label
+      `;
+    },
+
+    /**
+     * How the accepted CTCs are spread across the bands: one row per band, in band order, empty
+     * bands included so the distribution keeps its shape. Like a company, a band is a group of
+     * offers and reports no cohort counts.
+     */
+    ctcBandBreakdown(institutionId: string, f: AnalyticsFilter): Promise<GroupedRow[]> {
+      return db.$queryRaw<GroupedRow[]>`
+        WITH cohort AS (${cohort(institutionId, f)}),
+             offer AS (${offers(institutionId, f)}),
+             band (key, label, sort, from_paise, to_paise) AS (VALUES ${BAND_ROWS})
+        SELECT b.key AS key, b.label AS label,
+          0 AS eligible, 0 AS opted_out,
+          ${OFFER_STATS}
+        FROM band b
+        LEFT JOIN offer f
+          ON f.status = 'ACCEPTED'
+          AND f."ctcPaise" >= b.from_paise
+          AND (b.to_paise IS NULL OR f."ctcPaise" < b.to_paise)
+        GROUP BY b.key, b.label, b.sort
+        ORDER BY b.sort
       `;
     },
   };

@@ -29,6 +29,7 @@ export * from './statuses.js';
 export * from './domain/announcement.js';
 export * from './domain/application.js';
 export * from './domain/company-email.js';
+export * from './domain/ctc.js';
 export * from './domain/drive.js';
 export * from './domain/eligibility.js';
 export * from './domain/email.js';
