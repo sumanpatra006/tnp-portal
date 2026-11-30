@@ -26,7 +26,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3",
     "@react-email/components": "^1.0.12",
-    "@react-pdf/renderer": "^4.3.0",
+    "@react-pdf/renderer": "^4.9.2",
     "@tnp/db": "workspace:^",
     "@tnp/shared": "workspace:^",
     "@tnp/ui": "workspace:^",
