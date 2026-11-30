@@ -4,6 +4,7 @@ import {
   type DeliveryEvent,
   type EmailJob,
   type DriveJobPayload,
+  type ExportJobPayload,
   type FileJobPayload,
   type ImportJobPayload,
   type ResumeJobPayload,
@@ -15,6 +16,7 @@ export type JobQueue<P> = {
   add: (name: string, payload: P, jobId: string) => Promise<void>;
 };
 export type ImportQueue = JobQueue<ImportJobPayload>;
+export type ExportQueue = JobQueue<ExportJobPayload>;
 export type BillingQueue = JobQueue<BillingJobPayload>;
 export type FileQueue = JobQueue<FileJobPayload>;
 export type ResumeQueue = JobQueue<ResumeJobPayload>;
@@ -54,6 +56,7 @@ export function createQueues(redisUrl: string) {
     return { jobs, close: () => queue.close() };
   };
   const imports = open<ImportJobPayload>(QUEUES.import);
+  const exports_ = open<ExportJobPayload>(QUEUES.export);
   const billing = open<BillingJobPayload>(QUEUES.billing);
   const files = open<FileJobPayload>(QUEUES.pdf);
   const drives = open<DriveJobPayload>(QUEUES.drive);
@@ -61,6 +64,7 @@ export function createQueues(redisUrl: string) {
   const emails = open<EmailJob | DeliveryEvent>(QUEUES.email);
   return {
     importQueue: imports.jobs,
+    exportQueue: exports_.jobs,
     billingQueue: billing.jobs,
     fileQueue: files.jobs,
     driveQueue: drives.jobs,
@@ -69,6 +73,7 @@ export function createQueues(redisUrl: string) {
     close: () =>
       Promise.all([
         imports.close(),
+        exports_.close(),
         billing.close(),
         files.close(),
         drives.close(),

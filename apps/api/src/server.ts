@@ -44,6 +44,7 @@ const app = createApp({
       forcePathStyle: env.S3_FORCE_PATH_STYLE,
     }),
     importQueue: queues.importQueue,
+    exportQueue: queues.exportQueue,
     billingQueue: queues.billingQueue,
     fileQueue: queues.fileQueue,
     driveQueue: queues.driveQueue,

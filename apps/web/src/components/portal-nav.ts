@@ -5,6 +5,7 @@ import {
   BriefcaseIcon,
   Building2Icon,
   CalendarDaysIcon,
+  DownloadIcon,
   FileTextIcon,
   HandshakeIcon,
   HouseIcon,
@@ -39,6 +40,7 @@ export const PORTAL_NAV: Record<Portal, readonly NavItem[]> = {
     { href: '/tnp/offers', label: 'Offers', icon: HandshakeIcon },
     { href: '/tnp/announcements', label: 'Announcements', icon: MegaphoneIcon },
     { href: '/tnp/analytics', label: 'Analytics', icon: BarChart3Icon },
+    { href: '/tnp/exports', label: 'Exports', icon: DownloadIcon },
   ],
   recruiter: [
     { href: '/recruiter', label: 'Home', icon: HouseIcon },

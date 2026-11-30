@@ -50,6 +50,7 @@ model Institution {
   departments             Department[]
   studentAllowlist        StudentAllowlist[]
   importJobs              ImportJob[]
+  exportJobs              ExportJob[]
   policy                  PlacementPolicy?
   subscription            Subscription?
   invoices                Invoice[]
@@ -669,6 +670,57 @@ model ImportJob {
   @@map("import_jobs")
 }
 
+enum ExportType {
+  APPLICANTS
+  INTERESTED
+  SHORTLISTED
+  SELECTED
+  STUDENTS
+}
+
+enum ExportFormat {
+  CSV
+  XLSX
+  ZIP
+}
+
+enum ExportStatus {
+  QUEUED
+  BUILDING
+  READY
+  FAILED
+}
+
+/// A list T&P asked for: built by the worker, then downloaded through a short-lived signed URL.
+model ExportJob {
+  id            String       @id @default(cuid())
+  institutionId String
+  institution   Institution  @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  type          ExportType
+  format        ExportFormat
+  status        ExportStatus @default(QUEUED)
+  /// The drive the export is about; null for a student list.
+  driveId       String?
+  drive         Drive?       @relation(fields: [driveId], references: [id], onDelete: Restrict)
+  /// The columns asked for, in order. Empty for a resume ZIP.
+  columns       String[]
+  /// Whether the personal columns were filled in rather than masked; audited.
+  includePii    Boolean      @default(false)
+  departmentId  String?
+  graduationYear Int?
+  rowCount      Int?
+  fileKey       String?
+  fileName      String?
+  failureReason String?
+  createdById   String
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([institutionId, createdAt])
+  @@index([driveId])
+  @@map("export_jobs")
+}
+
 enum UploadPurpose {
   STUDENT_DOCUMENT
   PROFILE_PHOTO
@@ -852,6 +904,7 @@ model Drive {
   rounds       Round[]
   events       DriveEvent[]
   applications Application[]
+  exportJobs   ExportJob[]
 
   @@index([institutionId, status, createdAt])
   @@index([companyId])

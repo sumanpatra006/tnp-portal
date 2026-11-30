@@ -11,7 +11,7 @@ import {
   Tag,
   type DataTableColumn,
 } from '@tnp/ui';
-import { ArrowLeftIcon, SendIcon } from 'lucide-react';
+import { ArrowLeftIcon, DownloadIcon, SendIcon } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -22,6 +22,7 @@ import {
   stageOf,
 } from '@/features/applications/labels';
 import { FormAlert } from '@/features/auth/components/form-alert';
+import { useCan } from '@/features/auth/can';
 import { errorMessage } from '@/features/auth/errors';
 import { DRIVE_STATUS_LABEL } from '@/features/drives/labels';
 import { useTableState } from '@/lib/use-table-state';
@@ -33,6 +34,10 @@ const ResultsImport = dynamic(() => import('./results-import').then((m) => m.Res
 const OfferSheet = dynamic(() => import('./offer-sheet').then((m) => m.OfferSheet));
 const BulkResult = dynamic(() => import('./bulk-result').then((m) => m.BulkResult));
 const StartRounds = dynamic(() => import('./start-rounds').then((m) => m.StartRounds));
+// Loaded when the dialog opens: the column list and its form.
+const ExportDialog = dynamic(() =>
+  import('@/features/exports/components/export-dialog').then((m) => m.ExportDialog),
+);
 
 const ALL = 'all';
 
@@ -43,6 +48,8 @@ export function ApplicantsBoard({ driveId }: { driveId: string }) {
   const drive = useDrive(driveId);
   const offers = useDriveOffers(driveId);
   const [offering, setOffering] = useState<DriveApplicant>();
+  const [exporting, setExporting] = useState(false);
+  const canExport = useCan('export:create');
   const { view, query } = useTableState({
     sortable: [] as const,
     filters: [] as const,
@@ -194,7 +201,14 @@ export function ApplicantsBoard({ driveId }: { driveId: string }) {
               <Skeleton className="h-6 w-64" />
             )}
           </div>
-          {d?.status === 'REGISTRATION_CLOSED' && <StartRounds driveId={driveId} />}
+          <div className="flex items-center gap-2">
+            {canExport && (
+              <Button variant="secondary" icon={DownloadIcon} onClick={() => setExporting(true)}>
+                Export
+              </Button>
+            )}
+            {d?.status === 'REGISTRATION_CLOSED' && <StartRounds driveId={driveId} />}
+          </div>
         </div>
         {d && !inProgress && d.status !== 'RESULTS_DECLARED' && d.status !== 'CLOSED' && (
           <p className="type-body-dense text-ink-muted">
@@ -231,6 +245,8 @@ export function ApplicantsBoard({ driveId }: { driveId: string }) {
           ))}
         </ul>
       </nav>
+
+      {exporting && <ExportDialog open={exporting} onOpenChange={setExporting} driveId={driveId} />}
 
       {roundId && inProgress && <ResultsImport roundId={roundId} driveId={driveId} />}
       {offers.isError && <FormAlert>{errorMessage(offers.error)}</FormAlert>}

@@ -14,7 +14,7 @@ import {
 } from '@tnp/shared';
 import { parse } from 'csv-parse/sync';
 import type { Storage } from '../storage.js';
-import { csvLine } from './import.js';
+import { csvLine } from '../csv.js';
 
 type Valid = {
   line: number;

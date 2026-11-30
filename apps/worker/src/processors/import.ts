@@ -11,6 +11,7 @@ import {
 import type { Job } from 'bullmq';
 import { parse } from 'csv-parse/sync';
 import type { Logger } from 'pino';
+import { csvLine } from '../csv.js';
 import type { Storage } from '../storage.js';
 import { confirmRoundResults, validateRoundResults } from './round-results.js';
 
@@ -21,13 +22,6 @@ type Checked = {
   /** Invalid rows as they were uploaded, with their messages, for the error report. */
   invalid: { line: number; cells: Record<string, string>; messages: string[] }[];
 };
-
-const csvCell = (raw: string) => {
-  // Uploaded text goes back to a spreadsheet: a leading = + - @ would run as a formula.
-  const value = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-};
-export const csvLine = (cells: string[]) => cells.map(csvCell).join(',');
 
 /** Reads the uploaded list and checks every row; nothing is written. */
 async function checkFile(db: TenantPrisma, file: Buffer, now: Date): Promise<Checked> {

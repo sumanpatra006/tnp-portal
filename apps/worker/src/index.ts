@@ -11,6 +11,7 @@ import {
   createEmailQueue,
   createNotificationEmailer,
 } from './processors/email.js';
+import { createExportProcessor } from './processors/export.js';
 import { createOffersProcessor, EXPIRE_EVERY_MS } from './processors/offers.js';
 import { createNotificationPublisher } from './processors/notify-stream.js';
 import { createOutboxPoller } from './processors/outbox.js';
@@ -71,6 +72,7 @@ const sender = createSender(env.SMTP_URL, env.MAIL_FROM);
 const workers = [
   new Worker(QUEUES.system, createSystemProcessor(logger), { connection }),
   new Worker(QUEUES.import, createImportProcessor({ storage, logger }), { connection }),
+  new Worker(QUEUES.export, createExportProcessor({ storage, logger }), { connection }),
   new Worker(QUEUES.pdf, createPdfProcessor({ storage, logger }), { connection }),
   new Worker(QUEUES.drive, createDriveProcessor({ logger }), { connection }),
   new Worker(QUEUES.offers, createOffersProcessor({ logger }), { connection }),

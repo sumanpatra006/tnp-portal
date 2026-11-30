@@ -11,6 +11,7 @@ export * from './schemas/common.js';
 export * from './schemas/companies.js';
 export * from './schemas/company-email.js';
 export * from './schemas/drives.js';
+export * from './schemas/exports.js';
 export * from './schemas/files.js';
 export * from './schemas/imports.js';
 export * from './schemas/institution.js';

@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@tnp/config": "workspace:*",
+    "@types/archiver": "^8.0.0",
     "@types/node": "^22",
     "@types/nodemailer": "^8",
     "@types/react": "^19",
@@ -29,8 +30,10 @@
     "@tnp/db": "workspace:^",
     "@tnp/shared": "workspace:^",
     "@tnp/ui": "workspace:^",
+    "archiver": "^8.0.0",
     "bullmq": "^5",
     "csv-parse": "^6",
+    "exceljs": "^4.4.0",
     "ioredis": "^5",
     "nodemailer": "^10",
     "pino": "^9",

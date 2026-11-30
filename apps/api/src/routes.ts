@@ -5,6 +5,7 @@ import type { NotificationHub } from './config/notificationHub.js';
 import type {
   BillingQueue,
   DriveQueue,
+  ExportQueue,
   EmailQueue,
   FileQueue,
   ImportQueue,
@@ -24,6 +25,7 @@ import { createBillingModule } from './modules/billing/index.js';
 import { createCompaniesModule } from './modules/companies/index.js';
 import { createDrivesModule } from './modules/drives/index.js';
 import { createEmailModule } from './modules/email/index.js';
+import { createExportsModule } from './modules/exports/index.js';
 import { createResumeModule } from './modules/resume/index.js';
 import { createAnnouncementsModule } from './modules/announcements/index.js';
 import { createApplicationsModule } from './modules/applications/index.js';
@@ -48,6 +50,7 @@ export type ApiDeps = {
   salesNotifyEmail: string;
   storage: Storage;
   importQueue: ImportQueue;
+  exportQueue: ExportQueue;
   billingQueue: BillingQueue;
   fileQueue: FileQueue;
   driveQueue: DriveQueue;
@@ -143,6 +146,7 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use(applications.staffRouter);
   const analytics = createAnalyticsModule({ ...deps, ...auth });
   router.use('/analytics', analytics.router);
+  router.use('/exports', createExportsModule({ ...deps, ...auth, audit }).router);
   const offers = createOffersModule({
     ...deps,
     ...auth,

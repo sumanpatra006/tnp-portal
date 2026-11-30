@@ -16,9 +16,11 @@ import {
   StoleStatusColumn,
   type DataTableColumn,
 } from '@tnp/ui';
+import { DownloadIcon } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useId, useMemo } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { useCan } from '@/features/auth/can';
 import { errorMessage } from '@/features/auth/errors';
 import { useDepartments } from '@/features/onboarding/api';
 import { STATUS_LABEL } from '@/features/profile/labels';
@@ -29,6 +31,10 @@ import { isTyping } from '../shortcuts';
 // Loaded when used: the review panel (viewer, review forms) and the bulk confirmation.
 const ReviewPanel = dynamic(() => import('./review-panel').then((m) => m.ReviewPanel));
 const BulkVerify = dynamic(() => import('./bulk-verify').then((m) => m.BulkVerify));
+// Loaded when the dialog opens: the column list and its form.
+const ExportDialog = dynamic(() =>
+  import('@/features/exports/components/export-dialog').then((m) => m.ExportDialog),
+);
 const STATUSES = Object.keys(STATUS_LABEL) as VerificationStatus[];
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -67,6 +73,8 @@ function FilterSelect({
 }
 
 export function ProfilesTab() {
+  const [exporting, setExporting] = useState(false);
+  const canExport = useCan('export:create');
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -215,11 +223,17 @@ export function ProfilesTab() {
           ]),
         ]}
       />
+      {canExport && (
+        <Button variant="secondary" icon={DownloadIcon} onClick={() => setExporting(true)}>
+          Export
+        </Button>
+      )}
     </div>
   );
 
   return (
     <div className={open ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start' : ''}>
+      {exporting && <ExportDialog open={exporting} onOpenChange={setExporting} />}
       <DataTable
         caption="Profiles to verify"
         columns={columns}

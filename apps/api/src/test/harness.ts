@@ -7,6 +7,7 @@ import {
   type DeliveryEvent,
   type EmailJob,
   type DriveJobPayload,
+  type ExportJobPayload,
   type ResumeJobPayload,
   type FileJobPayload,
   type ImportJobPayload,
@@ -52,6 +53,7 @@ export function createTestApp() {
   const files = new Map<string, Buffer>();
   /** Jobs added to the import queue; a repeated job id is ignored, as BullMQ does. */
   const queued: { name: string; payload: ImportJobPayload; jobId: string }[] = [];
+  const exportJobs: { name: string; payload: ExportJobPayload; jobId: string }[] = [];
   const billingJobs: { name: string; payload: BillingJobPayload; jobId: string }[] = [];
   const fileJobs: { name: string; payload: FileJobPayload; jobId: string }[] = [];
   const emailJobs: { name: string; payload: EmailJob | DeliveryEvent; jobId: string }[] = [];
@@ -96,6 +98,12 @@ export function createTestApp() {
       importQueue: {
         add: (name, payload, jobId) => {
           if (!queued.some((j) => j.jobId === jobId)) queued.push({ name, payload, jobId });
+          return Promise.resolve();
+        },
+      },
+      exportQueue: {
+        add: (name, payload, jobId) => {
+          if (!exportJobs.some((j) => j.jobId === jobId)) exportJobs.push({ name, payload, jobId });
           return Promise.resolve();
         },
       },
@@ -170,6 +178,7 @@ export function createTestApp() {
     mailTo,
     files,
     queued,
+    exportJobs,
     billingJobs,
     fileJobs,
     driveJobs,
