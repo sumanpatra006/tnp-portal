@@ -1,5 +1,5 @@
 import type { Prisma, TenantPrisma, UserStatus } from '@tnp/db';
-import type { InviteStaffInput, StaffRole } from '@tnp/shared';
+import type { Role, StaffRole } from '@tnp/shared';
 
 /** Finished audit rows from the audit service, written in the same transaction as the change. */
 type AuditRow = Prisma.AuditLogUncheckedCreateInput;
@@ -21,8 +21,20 @@ export function createUsersRepository(db: TenantPrisma) {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
 
+    /** A company's users, oldest first; recruiters only. */
+    recruitersOf: (companyId: string) =>
+      db.user.findMany({
+        where: { companyId, role: 'RECRUITER' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+
+    byIds: (ids: string[]) => db.user.findMany({ where: { id: { in: ids } } }),
+
     /** `audit` builds the row once the new user's id is known. */
-    createInvited: (input: InviteStaffInput, audit: (user: { id: string }) => AuditRow) =>
+    createInvited: (
+      input: { email: string; name: string; role: Role; companyId?: string },
+      audit: (user: { id: string }) => AuditRow,
+    ) =>
       db.$transaction(async (tx) => {
         // institutionId is stamped by the tenant client.
         const user = await tx.user.create({

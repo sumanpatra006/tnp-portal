@@ -83,16 +83,17 @@ export function createExportsService(deps: {
       };
     },
 
-    async get(db: TenantPrisma, id: string): Promise<ExportJobDto> {
+    /** `ownerId` narrows it to that user's own exports, for roles that may see only those. */
+    async get(db: TenantPrisma, id: string, ownerId?: string): Promise<ExportJobDto> {
       const row = await repo(db).find(id);
-      if (!row) throw notFound();
+      if (!row || (ownerId && row.createdById !== ownerId)) throw notFound();
       return toExportJob(row);
     },
 
     /** A 10-minute link to the finished file. */
-    async downloadUrl(db: TenantPrisma, id: string): Promise<string> {
+    async downloadUrl(db: TenantPrisma, id: string, ownerId?: string): Promise<string> {
       const row = await repo(db).find(id);
-      if (!row) throw notFound();
+      if (!row || (ownerId && row.createdById !== ownerId)) throw notFound();
       if (row.status !== 'READY' || !row.fileKey) {
         throw new AppError('CONFLICT', 409, 'This export is not ready yet.');
       }

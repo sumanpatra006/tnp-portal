@@ -35,7 +35,10 @@ export function createFilesService(deps: { storage: Storage; queue: FileQueue })
   return {
     /** Records the upload and returns a URL the browser PUTs the file to, straight to storage. */
     async createUploadUrl(db: TenantPrisma, actor: Actor, input: UploadUrlRequest) {
-      if (!actor.institutionId || !hasPermission(actor.role, UPLOAD_RULES[input.purpose].upload)) {
+      const mayUpload = UPLOAD_RULES[input.purpose].upload.some((p) =>
+        hasPermission(actor.role, p),
+      );
+      if (!actor.institutionId || !mayUpload) {
         throw new AppError('FORBIDDEN', 403, 'You cannot upload this kind of file.');
       }
       const id = newId();
@@ -99,7 +102,7 @@ export function createFilesService(deps: { storage: Storage; queue: FileQueue })
       const allowed =
         upload &&
         (upload.createdById === actor.id ||
-          hasPermission(actor.role, UPLOAD_RULES[upload.purpose].read));
+          UPLOAD_RULES[upload.purpose].read.some((p) => hasPermission(actor.role, p)));
       if (!upload || !allowed || upload.status === 'FAILED') throw notFound();
       if (upload.status === 'PENDING') {
         throw new AppError('CONFLICT', 409, 'This file is still being checked. Try again shortly.');

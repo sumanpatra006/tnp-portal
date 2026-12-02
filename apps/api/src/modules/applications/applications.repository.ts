@@ -76,6 +76,15 @@ export function createApplicationsRepository(db: TenantTx) {
         (a) => a.id,
       ),
 
+    /** The storage key of the résumé frozen when the application was made, if it has one. */
+    snapshotKey: async (applicationId: string) =>
+      (
+        await db.resumeSnapshot.findFirst({
+          where: { applicationId },
+          select: { resumeFile: { select: { storageKey: true, status: true } } },
+        })
+      )?.resumeFile ?? null,
+
     /** The student's applications still in the running, other than `exceptId`. */
     openForStudent: (studentId: string, exceptId: string) =>
       db.application.findMany({

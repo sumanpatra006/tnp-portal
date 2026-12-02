@@ -21,6 +21,7 @@ export * from './schemas/offers.js';
 export * from './schemas/password.js';
 export * from './schemas/platform.js';
 export * from './schemas/profile.js';
+export * from './schemas/recruiters.js';
 export * from './schemas/resume.js';
 export * from './schemas/rounds.js';
 export * from './schemas/settings.js';

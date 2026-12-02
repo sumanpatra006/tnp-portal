@@ -79,6 +79,9 @@ export function createApplicationsService(deps: {
 
     idsForDrive: (db: TenantPrisma, driveId: string) => repo(db).idsForDrive(driveId),
 
+    /** The résumé an applicant froze when they applied, for whoever may read that application. */
+    snapshotFile: (db: TenantPrisma, applicationId: string) => repo(db).snapshotKey(applicationId),
+
     /** The student's other applications still in the running, with each role's CTC. */
     async openForStudent(db: TenantPrisma, studentId: string, exceptId: string) {
       const rows = await repo(db).openForStudent(studentId, exceptId);

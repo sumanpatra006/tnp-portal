@@ -83,6 +83,8 @@ model Institution {
   emailLogs               EmailLog[]
   announcements           Announcement[]
   shareLinks              ShareLink[]
+  driveRecruiters         DriveRecruiter[]
+  offerSubmissions        OfferSubmission[]
 
   @@map("institutions")
 }
@@ -121,6 +123,7 @@ model User {
   studentProfile          StudentProfile?
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  driveAssignments        DriveRecruiter[]
 
   @@unique([institutionId, email])
   @@index([institutionId, role])
@@ -694,28 +697,28 @@ enum ExportStatus {
 
 /// A list T&P asked for: built by the worker, then downloaded through a short-lived signed URL.
 model ExportJob {
-  id            String       @id @default(cuid())
-  institutionId String
-  institution   Institution  @relation(fields: [institutionId], references: [id], onDelete: Restrict)
-  type          ExportType
-  format        ExportFormat
-  status        ExportStatus @default(QUEUED)
+  id             String       @id @default(cuid())
+  institutionId  String
+  institution    Institution  @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  type           ExportType
+  format         ExportFormat
+  status         ExportStatus @default(QUEUED)
   /// The drive the export is about; null for a student list.
-  driveId       String?
-  drive         Drive?       @relation(fields: [driveId], references: [id], onDelete: Restrict)
+  driveId        String?
+  drive          Drive?       @relation(fields: [driveId], references: [id], onDelete: Restrict)
   /// The columns asked for, in order. Empty for a resume ZIP.
-  columns       String[]
+  columns        String[]
   /// Whether the personal columns were filled in rather than masked; audited.
-  includePii    Boolean      @default(false)
-  departmentId  String?
+  includePii     Boolean      @default(false)
+  departmentId   String?
   graduationYear Int?
-  rowCount      Int?
-  fileKey       String?
-  fileName      String?
-  failureReason String?
-  createdById   String
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  rowCount       Int?
+  fileKey        String?
+  fileName       String?
+  failureReason  String?
+  createdById    String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   @@index([institutionId, createdAt])
   @@index([driveId])
@@ -907,6 +910,7 @@ model Drive {
   applications Application[]
   exportJobs   ExportJob[]
   shareLinks   ShareLink[]
+  recruiters   DriveRecruiter[]
 
   @@index([institutionId, status, createdAt])
   @@index([companyId])
@@ -1034,10 +1038,11 @@ model Application {
   withdrawnAt   DateTime?
   updatedAt     DateTime          @updatedAt
 
-  events   ApplicationEvent[]
-  snapshot ResumeSnapshot?
-  results  RoundResult[]
-  offer    Offer?
+  events          ApplicationEvent[]
+  snapshot        ResumeSnapshot?
+  results         RoundResult[]
+  offer           Offer?
+  offerSubmission OfferSubmission?
 
   @@unique([studentId, jobProfileId])
   @@index([institutionId, status])
@@ -1296,4 +1301,61 @@ model ShareLink {
   @@index([institutionId, driveId, createdAt])
   @@index([driveId])
   @@map("share_links")
+}
+
+/// Which company users may see one drive. A recruiter reaches nothing outside these rows.
+model DriveRecruiter {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  driveId       String
+  drive         Drive       @relation(fields: [driveId], references: [id], onDelete: Restrict)
+  /// A RECRUITER user of the drive's company.
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdById   String
+  createdAt     DateTime    @default(now())
+
+  @@unique([driveId, userId])
+  @@index([institutionId, userId])
+  @@index([userId])
+  @@map("drive_recruiters")
+}
+
+enum OfferSubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A company's offer paperwork for a selected applicant. Every term is optional: it is what the
+/// company sent, not an offer. The student sees nothing until T&P approves it, which issues the
+/// Offer itself.
+model OfferSubmission {
+  id             String                @id @default(cuid())
+  institutionId  String
+  institution    Institution           @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  applicationId  String                @unique
+  application    Application           @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  status         OfferSubmissionStatus @default(PENDING)
+  /// Annual CTC, in paise.
+  ctcPaise       BigInt?
+  /// Monthly stipend, in paise.
+  stipendPaise   BigInt?
+  joiningDate    DateTime?             @db.Date
+  offerLetterKey String?
+  /// What the company wrote with it.
+  note           String?
+  /// What T&P wrote when approving or rejecting it.
+  reviewNote     String?
+  /// The offer T&P issued from it.
+  offerId        String?
+  submittedById  String
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([institutionId, status, createdAt])
+  @@map("offer_submissions")
 }

@@ -34,6 +34,7 @@ import { createOffersModule } from './modules/offers/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createPlatformModule } from './modules/platform/index.js';
+import { createRecruitersModule } from './modules/recruiters/index.js';
 import { createShareLinksModule } from './modules/share-links/index.js';
 import { createStudentsModule } from './modules/students/index.js';
 import { createVerificationModule } from './modules/verification/index.js';
@@ -147,7 +148,8 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   router.use(applications.staffRouter);
   const analytics = createAnalyticsModule({ ...deps, ...auth });
   router.use('/analytics', analytics.router);
-  router.use('/exports', createExportsModule({ ...deps, ...auth, audit }).router);
+  const exports_ = createExportsModule({ ...deps, ...auth, audit });
+  router.use('/exports', exports_.router);
   const offers = createOffersModule({
     ...deps,
     ...auth,
@@ -169,6 +171,25 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   });
   router.use('/announcements', announcements.router);
   router.use('/me/announcements', announcements.studentRouter);
+  const recruiters = createRecruitersModule({
+    ...deps,
+    ...auth,
+    audit,
+    users: users.service,
+    companies: companies.service,
+    drives: drives.service,
+    rounds: applications.rounds,
+    applications: applications.service,
+    offers: offers.service,
+    exports: exports_.service,
+    files: files.service,
+    settings: institutions.settings,
+  });
+  // Beside the companies and drives routers; their own paths end in /recruiters.
+  router.use('/companies', recruiters.companies);
+  router.use('/drives', recruiters.drives);
+  router.use('/offer-submissions', recruiters.offerSubmissions);
+  router.use('/recruiter', recruiters.recruiter);
   const shareLinks = createShareLinksModule({
     ...deps,
     ...auth,

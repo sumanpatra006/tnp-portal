@@ -130,6 +130,8 @@ export function createOffersService(deps: {
       actor: Actor,
       applicationId: string,
       input: IssueOfferInput,
+      /** Whose upload the letter is, when someone else sent it in (a company's submission). */
+      letterOwnerId: string = actor.id,
     ): Promise<OfferDto> {
       const application = await deps.applications.find(db, applicationId);
       if (!application) throw new AppError('NOT_FOUND', 404, 'Application not found.');
@@ -146,7 +148,7 @@ export function createOffersService(deps: {
         throw new AppError('VALIDATION_FAILED', 400, message, [{ path: 'acceptBy', message }]);
       }
       if (input.offerLetterKey) {
-        await deps.files.ownReadyUpload(db, actor.id, input.offerLetterKey, 'OFFER_LETTER');
+        await deps.files.ownReadyUpload(db, letterOwnerId, input.offerLetterKey, 'OFFER_LETTER');
       }
       try {
         const offer = await db.$transaction(async (tx) => {

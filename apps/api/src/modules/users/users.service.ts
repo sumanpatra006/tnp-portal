@@ -2,6 +2,7 @@ import type { TenantPrisma, UserStatus } from '@tnp/db';
 import {
   STAFF_ROLES,
   type CursorPaginationQuery,
+  type InviteRecruiterInput,
   type InviteStaffInput,
   type StaffRole,
   type UpdateUserInput,
@@ -55,6 +56,41 @@ export function createUsersService({ audit, account, auth }: Deps) {
       );
       await account.sendInvite(user, await repo.institutionName());
       return toUserSummary(user);
+    },
+
+    /**
+     * A company user of this college, invited the same way staff are. Their drives are granted
+     * one by one through DriveRecruiter; the account alone reaches nothing.
+     */
+    async inviteRecruiter(
+      db: TenantPrisma,
+      actor: Actor,
+      companyId: string,
+      input: InviteRecruiterInput,
+    ) {
+      const repo = createUsersRepository(db);
+      if (await repo.findByEmail(input.email)) {
+        throw new AppError('CONFLICT', 409, 'Someone with this email already has an account here.');
+      }
+      const user = await repo.createInvited({ ...input, role: 'RECRUITER', companyId }, (created) =>
+        userAudit(actor, created.id, 'recruiter.invite', {
+          after: { email: input.email, companyId },
+        }),
+      );
+      await account.sendInvite(user, await repo.institutionName());
+      return toUserSummary(user);
+    },
+
+    /** A company's recruiter accounts. */
+    recruitersOf: async (db: TenantPrisma, companyId: string) =>
+      (await createUsersRepository(db).recruitersOf(companyId)).map(toUserSummary),
+
+    /** Of `ids`, the ones that are recruiters of `companyId`. */
+    async recruiterIdsOfCompany(db: TenantPrisma, companyId: string, ids: string[]) {
+      const users = await createUsersRepository(db).byIds(ids);
+      return users
+        .filter((u) => u.role === 'RECRUITER' && u.companyId === companyId)
+        .map((u) => u.id);
     },
 
     async list(db: TenantPrisma, { cursor, limit }: CursorPaginationQuery) {

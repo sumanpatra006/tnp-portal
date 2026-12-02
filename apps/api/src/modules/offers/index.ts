@@ -11,6 +11,8 @@ import { createOffersController } from './offers.controller.js';
 import { myOffersRoutes, offersRoutes } from './offers.routes.js';
 import { createOffersService } from './offers.service.js';
 
+export type { OffersService } from './offers.service.js';
+
 export function createOffersModule(deps: {
   authenticate: RequestHandler;
   audit: AuditService;
@@ -22,9 +24,11 @@ export function createOffersModule(deps: {
   files: FilesService;
   analytics: AnalyticsService;
 }) {
-  const controller = createOffersController(createOffersService(deps));
+  const service = createOffersService(deps);
+  const controller = createOffersController(service);
   return {
     staffRouter: offersRoutes(controller, deps.authenticate),
     router: myOffersRoutes(controller, deps.authenticate),
+    service,
   };
 }

@@ -1,8 +1,8 @@
+import type { Metadata } from 'next';
+import { DrivesList } from '@/features/recruiter/components/drives-list';
+
+export const metadata: Metadata = { title: 'Home' };
+
 export default function RecruiterPage() {
-  return (
-    <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold">Recruiter portal</h1>
-      <p>Placeholder for the (recruiter) route group.</p>
-    </div>
-  );
+  return <DrivesList heading="Your drives" />;
 }

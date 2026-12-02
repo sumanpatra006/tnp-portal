@@ -17,19 +17,27 @@ const EXTENSIONS: Record<UploadMimeType, readonly string[]> = {
 export const UPLOAD_PURPOSES = ['STUDENT_DOCUMENT', 'PROFILE_PHOTO', 'OFFER_LETTER'] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
-/** What each purpose accepts, who may upload it, and who besides the uploader may read it. */
+/**
+ * What each purpose accepts, who may upload it, and who besides the uploader may read it.
+ * Any one of the listed permissions is enough.
+ */
 export const UPLOAD_RULES: Record<
   UploadPurpose,
-  { types: readonly UploadMimeType[]; upload: Permission; read: Permission }
+  { types: readonly UploadMimeType[]; upload: readonly Permission[]; read: readonly Permission[] }
 > = {
-  STUDENT_DOCUMENT: { types: UPLOAD_MIME_TYPES, upload: 'profile:self', read: 'student:read' },
+  STUDENT_DOCUMENT: { types: UPLOAD_MIME_TYPES, upload: ['profile:self'], read: ['student:read'] },
   PROFILE_PHOTO: {
     types: ['image/jpeg', 'image/png'],
-    upload: 'profile:self',
-    read: 'student:read',
+    upload: ['profile:self'],
+    read: ['student:read'],
   },
-  // Students read their own letter through the offer, never through the files routes.
-  OFFER_LETTER: { types: ['application/pdf'], upload: 'offer:manage', read: 'offer:manage' },
+  // A company uploads its own letter with an offer submission; T&P releases it to the student,
+  // who reads it through the offer and never through the files routes.
+  OFFER_LETTER: {
+    types: ['application/pdf'],
+    upload: ['offer:manage', 'recruiter:drive'],
+    read: ['offer:manage'],
+  },
 };
 
 /**

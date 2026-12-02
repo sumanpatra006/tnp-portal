@@ -823,6 +823,33 @@ async function seedOfferStudent(institutionId: string, slug: string) {
   console.log(`seeded ${email}: selected, with an offer to answer`);
 }
 
+/**
+ * The sample company user: linked to the company whose drive is in progress, and given that one
+ * drive. A recruiter with no assignment would sign in to an empty portal.
+ */
+async function seedRecruiter(institutionId: string, slug: string) {
+  const email = `recruiter@${slug}.test`;
+  const company = await prisma.company.findUniqueOrThrow({
+    where: { institutionId_name: { institutionId, name: 'Sample Motors Ltd' } },
+  });
+  const officer = await prisma.user.findFirstOrThrow({
+    where: { institutionId, role: Role.TNP_OFFICER },
+  });
+  const user = await prisma.user.update({
+    where: { institutionId_email: { institutionId, email } },
+    data: { name: 'Sample Company HR', companyId: company.id, emailVerifiedAt: new Date() },
+  });
+  const drive = await prisma.drive.findFirstOrThrow({
+    where: { institutionId, companyId: company.id, title: 'Graduate Trainee' },
+  });
+  await prisma.driveRecruiter.upsert({
+    where: { driveId_userId: { driveId: drive.id, userId: user.id } },
+    update: {},
+    create: { institutionId, driveId: drive.id, userId: user.id, createdById: officer.id },
+  });
+  console.log(`seeded ${email}: company user of ${company.name}, on one drive`);
+}
+
 async function main() {
   for (const { slug, name } of INSTITUTIONS) {
     const institution = await prisma.institution.upsert({
@@ -916,6 +943,7 @@ async function main() {
       await seedStudentFiles(institution.id, slug);
       await seedDrives(institution.id);
       await seedOfferStudent(institution.id, slug);
+      await seedRecruiter(institution.id, slug);
     }
   }
 
