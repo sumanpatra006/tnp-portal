@@ -24,6 +24,7 @@ export * from './schemas/profile.js';
 export * from './schemas/resume.js';
 export * from './schemas/rounds.js';
 export * from './schemas/settings.js';
+export * from './schemas/share-links.js';
 export * from './schemas/users.js';
 export * from './schemas/verification.js';
 export * from './statuses.js';

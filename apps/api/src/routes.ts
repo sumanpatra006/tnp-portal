@@ -34,6 +34,7 @@ import { createOffersModule } from './modules/offers/index.js';
 import { createInstitutionsModule } from './modules/institutions/index.js';
 import { createLeadsModule } from './modules/leads/index.js';
 import { createPlatformModule } from './modules/platform/index.js';
+import { createShareLinksModule } from './modules/share-links/index.js';
 import { createStudentsModule } from './modules/students/index.js';
 import { createVerificationModule } from './modules/verification/index.js';
 import { createUsersModule } from './modules/users/index.js';
@@ -168,6 +169,17 @@ export function apiRoutes(deps: ApiDeps): { api: Router; webhooks: Router } {
   });
   router.use('/announcements', announcements.router);
   router.use('/me/announcements', announcements.studentRouter);
+  const shareLinks = createShareLinksModule({
+    ...deps,
+    ...auth,
+    audit,
+    drives: drives.service,
+    rounds: applications.rounds,
+    settings: institutions.settings,
+  });
+  // Beside the drives router: its own paths are /drives/:id/share-links.
+  router.use('/drives', shareLinks.router);
+  router.use('/public/share', shareLinks.publicRouter);
   router.use('/me', createNotificationsModule({ ...auth, ...deps }).router);
   router.use('/billing', billing.router);
   router.use('/platform', createPlatformModule({ ...deps, ...auth, audit }).router);

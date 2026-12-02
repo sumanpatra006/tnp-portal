@@ -16,6 +16,7 @@ import { roundsRoutes } from './rounds.routes.js';
 import { createRoundsService } from './rounds.service.js';
 
 export type { ApplicationsService } from './applications.service.js';
+export type { RoundsService } from './rounds.service.js';
 
 export function createApplicationsModule(deps: {
   authenticate: RequestHandler;
@@ -42,5 +43,6 @@ export function createApplicationsModule(deps: {
     router: applicationsRoutes(controller, deps.authenticate, applyLimit),
     staffRouter: roundsRoutes(createRoundsController(rounds), deps.authenticate, deps.upload),
     service,
+    rounds,
   };
 }

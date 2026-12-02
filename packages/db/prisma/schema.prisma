@@ -82,6 +82,7 @@ model Institution {
   notificationPreferences NotificationPreference[]
   emailLogs               EmailLog[]
   announcements           Announcement[]
+  shareLinks              ShareLink[]
 
   @@map("institutions")
 }
@@ -905,6 +906,7 @@ model Drive {
   events       DriveEvent[]
   applications Application[]
   exportJobs   ExportJob[]
+  shareLinks   ShareLink[]
 
   @@index([institutionId, status, createdAt])
   @@index([companyId])
@@ -1272,4 +1274,26 @@ model Announcement {
 
   @@index([institutionId, publishedAt])
   @@map("announcements")
+}
+
+/// A read-only public link to one drive's live progress. Only the SHA-256 hash of the 32-byte
+/// token is stored, so a lost link cannot be recovered, only revoked and made again.
+model ShareLink {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  driveId       String
+  drive         Drive       @relation(fields: [driveId], references: [id], onDelete: Restrict)
+  tokenHash     String      @unique
+  /// Applicant fields hidden from viewers; see SHARE_MASKABLE_FIELDS in @tnp/shared.
+  maskedFields  String[]
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  lastViewedAt  DateTime?
+  createdById   String
+  createdAt     DateTime    @default(now())
+
+  @@index([institutionId, driveId, createdAt])
+  @@index([driveId])
+  @@map("share_links")
 }
