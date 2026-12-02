@@ -47,10 +47,15 @@ async function becomeOfficer(context: BrowserContext, user: { id: string; instit
 }
 
 test('a share link shows a drive’s progress with names hidden, until it is revoked', async ({
-  page,
-  context,
+  browser,
 }) => {
   test.setTimeout(150_000);
+  // Its own client address, so this sign-in does not count against the T&P account's sign-in
+  // limit (5 per 15 minutes per address and email) that the other specs share.
+  const context = await browser.newContext({
+    extraHTTPHeaders: { 'x-forwarded-for': '198.51.100.78' },
+  });
+  const page = await context.newPage();
   await page.goto('/login');
   await page.getByLabel('College code').fill('demo-college');
   await page.getByLabel('Email').fill(STAFF);

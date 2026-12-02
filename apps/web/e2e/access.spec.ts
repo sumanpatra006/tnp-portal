@@ -48,7 +48,7 @@ test('a student cannot open the T&P portal', async ({ page }) => {
   await expect(page).toHaveURL(/\/student$/, { timeout: 30_000 });
   await page.goto('/tnp');
   await expect(page).toHaveURL(/\/student$/);
-  await expect(page.getByRole('heading', { name: 'Student portal' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
 });
 
 test('an officer is taken to /tnp after sign-in (through 2FA setup)', async ({ page }) => {
@@ -102,7 +102,7 @@ test('the session survives an expired access token', async ({ page, context }) =
   ]);
 
   await page.goto('/student');
-  await expect(page.getByRole('heading', { name: 'Student portal' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible({
     timeout: 30_000,
   });
   await expect(page).toHaveURL(/\/student$/);
