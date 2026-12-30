@@ -21,7 +21,7 @@
     "@tnp/config": "workspace:*",
     "@tnp/shared": "workspace:^",
     "@types/node": "^22",
-    "argon2": "^0.45.2",
+    "argon2": "^0.45.3",
     "prisma": "^6",
     "tsup": "^8",
     "tsx": "^4",
